@@ -1,6 +1,6 @@
 # AGRIFY — Backup, Restore & Rollback Operations Guide
 
-**Scope:** Staging PostgreSQL database (`agrify-db-staging`) and the AGRIFY backend application.  
+**Scope:** Staging PostgreSQL database (external Neon PostgreSQL) and the AGRIFY backend application.  
 **Status:** Operational documentation only. No production backup or restore has been performed or verified as part of this task.
 
 ---
@@ -20,7 +20,7 @@ Create a logical backup of the staging database. Run from a machine with network
 
 ```bash
 # Example only — values come from the environment; do not hard-code.
-BACKUP_FILE="agrify-db-staging-$(date +%Y%m%d%H%M%S).sql"
+BACKUP_FILE="agrify-staging-neon-$(date +%Y%m%d%H%M%S).sql"
 pg_dump "${DATABASE_URL}" > "${BACKUP_FILE}"
 gzip "${BACKUP_FILE}"
 ```
@@ -68,7 +68,7 @@ pg_restore --no-owner --no-privileges -d "postgresql://${TEST_DB_USER}:${TEST_DB
 dropdb -h "${TEST_DB_HOST}" -U "${TEST_DB_USER}" "${TEST_DB_NAME}"
 ```
 
-Never restore into `agrify-db-staging` or the production database from this procedure unless a formal incident-recovery process authorizes it.
+Never restore into the live staging or production database from this procedure unless a formal incident-recovery process authorizes it.
 
 ---
 

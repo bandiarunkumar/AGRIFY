@@ -93,7 +93,7 @@ cd frontend
 npm run build
 ```
 
-> **Production on Vercel:** Leave `VITE_API_BASE_URL` unset so API requests use relative `/api/*` paths, which `frontend/vercel.json` rewrites to the Render backend. This keeps `SameSite=Lax` auth and CSRF cookies first-party.
+> **Production on Vercel & Render:** Leave `VITE_API_BASE_URL` unset on Vercel so API requests use relative `/api/*` paths, which `frontend/vercel.json` rewrites to the Render backend (keeping `SameSite=Lax` auth and CSRF cookies first-party). On Render (`render.yaml`), `DATABASE_URL` uses `sync: false` for an external Neon PostgreSQL database entered in the Render dashboard; `SECRET_KEY` and `JWT_SECRET_KEY` are auto-generated, `COOKIE_SECURE` is `"true"`, and `alembic upgrade head` runs automatically before Gunicorn starts.
 
 ### 3. Docker (Backend + PostgreSQL)
 
