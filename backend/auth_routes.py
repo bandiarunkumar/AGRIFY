@@ -53,7 +53,7 @@ def token_required(f):
             user_id = data.get('user_id')
             if not user_id:
                 return jsonify({'error': 'Invalid token'}), 401
-            current_user = User.query.get(user_id)
+            current_user = db.session.get(User, user_id)
             if not current_user or not current_user.is_active:
                 return jsonify({'error': 'Invalid token'}), 401
         except jwt.ExpiredSignatureError:
@@ -172,7 +172,14 @@ def me(current_user):
 def logout(current_user):
     token = get_token_from_request()
     try:
-        data = jwt.decode(token, JWT_SECRET, algorithms=['HS256'], options={'verify_exp': False})
+        data = jwt.decode(
+            token,
+            JWT_SECRET,
+            algorithms=['HS256'],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={'verify_exp': False},
+        )
         jti = data.get('jti')
         exp = datetime.fromtimestamp(data.get('exp'), tz=timezone.utc) if data.get('exp') else datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRY_HOURS)
         if jti and not TokenBlacklist.query.filter_by(jti=jti).first():
