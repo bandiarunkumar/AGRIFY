@@ -3,21 +3,17 @@
 // GPS-first coordinate-based calls to Flask backend
 // ============================================================
 
-const VITE_API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE)
-  ? import.meta.env.VITE_API_BASE
-  : null;
+const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
+const CONFIGURED_API_BASE = (env.VITE_API_BASE_URL || env.VITE_API_BASE || '').trim().replace(/\/+$/, '');
+const IS_LOCALHOST = typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+);
 
-if (!VITE_API_BASE) {
-  // Local development default. Staging must set VITE_API_BASE at build time;
-  // never silently fall back to production Render or relative Vercel URLs.
-  console.warn('VITE_API_BASE not set; defaulting to http://localhost:5001 (local development only).');
-}
-
-const VITE_DISEASE_API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_DISEASE_API_BASE)
-  ? import.meta.env.VITE_DISEASE_API_BASE
-  : null;
-const API_BASE = VITE_API_BASE || 'http://localhost:5001';
-const DISEASE_API_BASE = VITE_DISEASE_API_BASE || 'https://agri-connect-image.onrender.com';
+// In local dev without env vars, default to http://localhost:5001.
+// In deployed environments without env vars, use same-origin ('') so Vercel's
+// /api/* rewrite keeps HttpOnly SameSite=Lax auth and CSRF cookies first-party.
+const API_BASE = CONFIGURED_API_BASE || (IS_LOCALHOST ? 'http://localhost:5001' : '');
+const DISEASE_API_BASE = (env.VITE_IMAGE_API_BASE_URL || env.VITE_DISEASE_API_BASE || 'https://agri-connect-image.onrender.com').trim().replace(/\/+$/, '');
 
 // Backend availability state. Distinguishes network failures / timeouts
 // from ordinary HTTP errors so the UI can show a clear "backend unavailable"
