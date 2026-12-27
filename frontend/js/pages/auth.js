@@ -92,6 +92,7 @@ export function initAuth() {
       } else {
         await register(full_name, email || null, phone || null, password);
       }
+      mode = 'login';
       window.dispatchEvent(new CustomEvent('authChange'));
       window.dispatchEvent(new CustomEvent('navigate', { detail: 'home' }));
     } catch (err) {
