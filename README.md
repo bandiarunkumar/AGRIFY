@@ -101,7 +101,11 @@ cp backend/.env.example backend/.env
 docker compose up --build
 ```
 
-The backend listens on `http://localhost:5001` (mapped to container port `5000`). The entrypoint waits for PostgreSQL (`backend/wait_for_db.py`), runs `backend/init_db.py` once, and starts Gunicorn with `--pythonpath /app/backend api:app`. Both `db` and `web` include Docker healthchecks (`pg_isready` and `http://127.0.0.1:5000/api/health`).
+The backend listens on container port **`5000`**, mapped to host port **`5001`** (`5001:5000` in `docker-compose.yml` to avoid macOS AirPlay Receiver on host port `5000`):
+- **From your host machine / frontend:** `http://localhost:5001/api/health`
+- **Inside the container (Docker healthcheck):** `http://127.0.0.1:5000/api/health`
+
+The entrypoint waits for PostgreSQL (`backend/wait_for_db.py`), runs `backend/init_db.py` once, and starts Gunicorn with `--pythonpath /app/backend api:app`. Both `db` and `web` include Docker healthchecks (`pg_isready` and `http://127.0.0.1:5000/api/health`).
 
 ### 4. Crop Doctor Service (Optional, Local)
 

@@ -1,6 +1,10 @@
 services:
   web:
     build: .
+    # Host port 5001 maps to container port 5000 (avoids macOS AirPlay on host :5000).
+    # Inside the container Gunicorn listens on 0.0.0.0:5000, so the internal
+    # healthcheck calls http://127.0.0.1:5000/api/health; from your host machine
+    # use http://localhost:5001/api/health.
     ports:
       - "5001:5000"
     env_file:
