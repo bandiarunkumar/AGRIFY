@@ -1270,11 +1270,11 @@ def market_prices():
             "min_price_per_kg": result.get("min_price_per_kg", 0),
             "max_price_per_kg": result.get("max_price_per_kg", 0),
             "avg_price_per_quintal": result.get("avg_price_per_quintal", 0),
-            "best_market": result.get("best_market", {}).get("name", ""),
-            "data_quality": result.get("data_quality", "reference"),
+            "best_market": (result.get("best_market") or {}).get("name", ""),
+            "data_quality": result.get("data_quality", "unavailable"),
             "data_quality_note": result.get("data_quality_note", ""),
-            "source_name": result.get("source_name", "agmarknet_data_gov_in"),
-            "is_fallback": result.get("fallback", False),
+            "source_name": result.get("source_name", "unavailable"),
+            "is_fallback": bool(result.get("fallback", False)),
             "fetch_timestamp": result.get("fetch_timestamp", ""),
             # Retail estimation metadata
             "retail_multiplier_info": {

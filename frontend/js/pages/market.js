@@ -5,6 +5,7 @@
 
 import { getMarketPrices } from '../api.js';
 import { showToast } from '../voice.js';
+import { t, getLang } from '../i18n.js';
 import {
   createMarketPriceChart,
   createPriceDistributionChart,
@@ -69,9 +70,9 @@ export function renderMarket() {
           <span class="badge-dot"></span>
           <span>AGRIFY MANDI INTELLIGENCE ENGINE</span>
         </div>
-        <h1 class="market-title">📊 Real-Time Mandi Market Intelligence</h1>
+        <h1 class="market-title">${t('market_title')}</h1>
         <p class="market-subtitle">
-          Live wholesale market (mandi) commodity arrivals and modal prices across Telangana, Andhra Pradesh, and national agricultural markets.
+          ${t('market_subtitle')}
         </p>
         <div class="market-trust-strip">
           <span class="trust-pill"><span class="pill-icon">🏛️</span> Agmarknet & data.gov.in Verified</span>
@@ -331,6 +332,24 @@ async function searchMarket() {
     if (result.error) throw new Error(result.error);
 
     const markets = result.markets || [];
+
+    if (result.data_quality === 'unavailable' || result.is_fallback || result.fallback) {
+      const note = getLang() === 'te'
+        ? t('market_unavailable_desc')
+        : (result.data_quality_note || t('market_unavailable_desc'));
+      const checkedAt = result.fetch_timestamp
+        ? `<p class="market-empty-desc">${t('market_last_checked')} ${new Date(result.fetch_timestamp).toLocaleString()}</p>`
+        : '';
+      document.getElementById('market-results').innerHTML = `
+        <div class="card market-empty-card" role="status" style="margin-bottom:var(--sp-xl);">
+          <div style="font-size:2.2rem;margin-bottom:var(--sp-md);">📡</div>
+          <h3 class="market-empty-title">${t('market_unavailable_title')}</h3>
+          <p class="market-empty-desc">${note}</p>
+          ${checkedAt}
+        </div>
+      `;
+      return;
+    }
 
     let html = '';
 
