@@ -83,12 +83,12 @@ class TestAuthFlow(unittest.TestCase):
         self.assertEqual(reg2.status_code, 201)
         self.assertIsNone(reg2.get_json()["user"]["phone"])
 
-        # Re-registering farmer@example.com sets cookie back to farmer@example.com for step 3+
-        self.client.post(
+        # Log back in as farmer@example.com so it is the active session for step 3+
+        active_resp = self.client.post(
             "/api/auth/login",
             json={"email": "farmer@example.com", "phone": None, "password": "password123"},
         )
-        set_cookie_headers = reg.headers.getlist("Set-Cookie")
+        set_cookie_headers = active_resp.headers.getlist("Set-Cookie")
         self.assertTrue(
             any(COOKIE_NAME in c and "HttpOnly" in c for c in set_cookie_headers),
             f"Expected HttpOnly auth cookie, got: {set_cookie_headers}",
@@ -124,7 +124,7 @@ class TestAuthFlow(unittest.TestCase):
 
         # Save the active auth cookie value so we can verify blacklist revocation
         auth_cookie_val = None
-        for header in reg.headers.getlist("Set-Cookie"):
+        for header in active_resp.headers.getlist("Set-Cookie"):
             if header.startswith(f"{COOKIE_NAME}="):
                 auth_cookie_val = header.split(";", 1)[0].split("=", 1)[1]
                 break
