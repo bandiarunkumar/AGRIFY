@@ -1,9 +1,38 @@
+# Environment files & secrets
 .env
+.env.local
+.env.*.local
 backend/.env
 frontend/.env
-.env.local
 frontend/.env.local
+*.pem
+*.key
+ee_credentials.json
+
+# Python
 .venv/
 __pycache__/
 *.pyc
+*.pyo
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+backend/agrify.db
+
+# Node / Build output
+node_modules/
+frontend/dist/
+
+# Local artifacts, temp extracts, archives, uploads, and datasets
+extracted_temp/
+*.zip
+image_detection/uploads/
+image_detection/data/
+frontend/data/
+
+# OS / Editor
 .DS_Store
+.vercel/
+frontend/.vercel/
