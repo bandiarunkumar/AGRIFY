@@ -23,6 +23,15 @@ def normalize_database_url(url: str) -> str:
     cleaned = url.strip()
     if cleaned.startswith("postgres://"):
         cleaned = re.sub(r"^postgres://", "postgresql://", cleaned, count=1)
+    if cleaned.startswith("postgresql://"):
+        try:
+            import psycopg2  # noqa: F401
+        except ImportError:
+            try:
+                import psycopg  # noqa: F401
+                cleaned = cleaned.replace("postgresql://", "postgresql+psycopg://", 1)
+            except ImportError:
+                pass
     return cleaned
 
 

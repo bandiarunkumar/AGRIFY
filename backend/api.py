@@ -123,21 +123,12 @@ def csrf_token():
 genai = None
 
 # ---- Conditional DB import (works without DB too) ----
-DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
+import database_config
+DATABASE_URL = database_config.get_database_uri()
 USE_DB = bool(DATABASE_URL)
 if USE_DB:
     from models.database import db, FarmProfile, WeatherSnapshot, SoilSummary, CropRecommendation, AgricultureNews, FarmAlert
     from sqlalchemy.exc import IntegrityError
-    # Prefer psycopg v3 driver when psycopg2 is unavailable (matches requirements.txt).
-    if DATABASE_URL.startswith('postgresql://'):
-        try:
-            import psycopg2  # noqa: F401
-        except ImportError:
-            try:
-                import psycopg  # noqa: F401
-                DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+psycopg://', 1)
-            except ImportError:
-                pass
     app.config['SQLALCHEMY_DATABASE_URI'] = DATABASE_URL
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     db.init_app(app)
