@@ -77,6 +77,9 @@ if os.path.exists(fert_file):
     le_fert = LabelEncoder()
     y2 = le_fert.fit_transform(df2[target_col].astype(str))
 
+    # Normalize column names so Temperature/Humidity match predictions.py's 19 features
+    df2.rename(columns={'Temperature': 'temperature', 'Humidity': 'humidity'}, inplace=True)
+
     # Select the exact 19 feature columns expected by predictions.py
     expected_features = [
         'soil_type', 'soil_ph', 'soil_moisture', 'organic_carbon',
