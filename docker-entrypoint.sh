@@ -17,4 +17,4 @@ echo "[entrypoint] Initializing database schema (safe, no-op if tables exist)...
 python backend/init_db.py
 
 echo "[entrypoint] Starting Gunicorn..."
-exec gunicorn --config gunicorn.conf.py api:app
+exec gunicorn --config gunicorn.conf.py --pythonpath /app/backend api:app

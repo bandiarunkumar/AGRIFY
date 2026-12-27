@@ -19,6 +19,9 @@ ENV PYTHONPATH=/app/backend
 
 EXPOSE 5000
 
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=5)"
+
 # Entrypoint runs DB readiness + schema init once, then starts Gunicorn.
 # This keeps schema DDL out of the Gunicorn worker import path.
 CMD ["/app/docker-entrypoint.sh"]
