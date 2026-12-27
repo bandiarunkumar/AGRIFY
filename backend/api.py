@@ -30,8 +30,18 @@ if not _configured_secret:
 app.config['SECRET_KEY'] = _configured_secret
 
 # Trusted proxy configuration (Cloudflare Quick Tunnel, Render, Vercel rewrites, etc.)
-# Only trust X-Forwarded-* headers from the immediate proxy hop.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_prefix=1)
+# Set TRUSTED_PROXY_COUNT=0 when exposed directly, 1 for a single proxy (e.g. Render),
+# or 2 when behind Vercel /api/* rewrite + Render proxy so rate limiting sees the real client IP.
+_trusted_proxy_count = max(0, int(os.getenv('TRUSTED_PROXY_COUNT', '1')))
+if _trusted_proxy_count > 0:
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_for=_trusted_proxy_count,
+        x_proto=1,
+        x_host=1,
+        x_port=1,
+        x_prefix=1,
+    )
 
 # CORS allowlist: union of CORS_ORIGINS, ALLOWED_ORIGINS, and FRONTEND_URL.
 # Wildcards ('*') are stripped and never permitted with credentials.
