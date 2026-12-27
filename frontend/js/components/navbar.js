@@ -2,15 +2,33 @@
 // Navbar Component — Language toggle, GPS status
 // ============================================================
 
-import { t, getLang } from '../i18n.js';
+import { t, getLang, setLang } from '../i18n.js';
 
 let currentLang = 'en';
+let lastActivePage = 'home';
+let lastRoutes = null;
+let authListenerBound = false;
+
+function getStoredUser() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('agrify_user') || 'null');
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 export function renderNavbar(activePage, routes) {
   const navEl = document.getElementById('navbar');
   if (!navEl) return;
 
+  lastActivePage = activePage;
+  lastRoutes = routes;
   currentLang = getLang();
+  const storedUser = getStoredUser();
+  const authLabel = storedUser?.full_name
+    ? storedUser.full_name.trim().split(/\s+/)[0]
+    : (currentLang === 'te' ? 'లాగిన్' : 'Login');
   navEl.setAttribute('aria-label', currentLang === 'te' ? 'ప్రధాన నావిగేషన్' : 'Main navigation');
 
   // Use i18n for labels
@@ -56,7 +74,7 @@ export function renderNavbar(activePage, routes) {
             <option value="dark">${currentLang === 'te' ? 'డార్క్' : 'Dark'}</option>
           </select>
         </label>
-        <button class="nav-auth-btn" id="nav-auth-btn" type="button">${(localStorage.getItem('agrify_user') ? JSON.parse(localStorage.getItem('agrify_user')).full_name.split(' ')[0] : (currentLang === 'te' ? 'లాగిన్' : 'Login'))}</button>
+        <button class="nav-auth-btn" id="nav-auth-btn" type="button">${authLabel}</button>
       </div>
     </div>
   `;
@@ -69,22 +87,29 @@ export function renderNavbar(activePage, routes) {
     });
   });
 
+  navEl.querySelector('#nav-lang-btn')?.addEventListener('click', () => {
+    const nextLang = getLang() === 'en' ? 'te' : 'en';
+    setLang(nextLang);
+  });
+
   navEl.querySelector('#nav-auth-btn')?.addEventListener('click', () => {
-    const user = JSON.parse(localStorage.getItem('agrify_user') || 'null');
+    const user = getStoredUser();
     if (user) {
       import('../auth.js').then(m => m.logout()).then(() => {
         window.dispatchEvent(new CustomEvent('authChange'));
         window.dispatchEvent(new CustomEvent('navigate', { detail: 'home' }));
-        renderNavbar(activePage, routes);
       });
     } else {
       window.dispatchEvent(new CustomEvent('navigate', { detail: 'auth' }));
     }
   });
 
-  window.addEventListener('authChange', () => {
-    renderNavbar(activePage, routes);
-  });
+  if (!authListenerBound) {
+    authListenerBound = true;
+    window.addEventListener('authChange', () => {
+      if (lastRoutes) renderNavbar(lastActivePage, lastRoutes);
+    });
+  }
 
   const themeSelect = navEl.querySelector('#nav-theme-select');
   if (themeSelect) {

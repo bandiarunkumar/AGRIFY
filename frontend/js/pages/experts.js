@@ -5,6 +5,8 @@
 
 import { t } from '../i18n.js';
 
+// Note: Named individuals (Dr. T. Mohapatra, Dr. Mangala Rai) are hidden
+// pending manual verification of consent and contact details.
 const expertsData = [
   {
     id: 1,
@@ -13,26 +15,12 @@ const expertsData = [
     specialty: 'All Agriculture Queries, Govt. Schemes, MSP, Subsidies, Crop Insurance',
     phone: '18001801551',
     whatsapp: null,
-    photo: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=300&h=300&q=80',
+    icon: '📞',
     location: 'Pan India — Toll Free',
     experience: 'Official Govt. Helpline — Available in 22 Indian Languages',
     accentColor: '#f59e0b',
-    available: '24/7 — All Days Including Holidays',
+    available: '6:00 AM – 10:00 PM — All Days (Incl. Holidays)',
     tags: ['Toll-Free', 'Govt. Schemes', 'MSP', '22 Languages'],
-  },
-  {
-    id: 2,
-    name: 'Dr. T. Mohapatra',
-    designation: 'Former Director General — ICAR (Indian Council of Agricultural Research)',
-    specialty: 'Crop Science, Rice Genomics, Seed Technology, Agricultural Policy',
-    phone: '+911125842420',
-    whatsapp: '911125842420',
-    photo: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=300&h=300&q=80',
-    location: 'Krishi Bhavan, New Delhi',
-    experience: '35+ Years — Padma Shri Awardee, Plant Genetics & Molecular Biology',
-    accentColor: '#16a34a',
-    available: 'Mon–Fri, 10 AM – 4 PM (via ICAR Office)',
-    tags: ['Crop Science', 'Rice', 'Genomics', 'Policy'],
   },
   {
     id: 3,
@@ -40,8 +28,8 @@ const expertsData = [
     designation: 'Indian Agricultural Research Institute — Division of Plant Pathology',
     specialty: 'Plant Disease Diagnosis, Fungal Infections, Blight, Wilt & Rust Control',
     phone: '+911125843375',
-    whatsapp: '911125841490',
-    photo: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=300&h=300&q=80',
+    whatsapp: null,
+    icon: '🔬',
     location: 'IARI Campus, Pusa Road, New Delhi 110012',
     experience: 'India\'s Premier Agri-Research Institute — Est. 1905',
     accentColor: '#ef4444',
@@ -50,12 +38,12 @@ const expertsData = [
   },
   {
     id: 4,
-    name: 'Prof. PJNR Agricultural University',
+    name: 'PJTSAU Agricultural University',
     designation: 'PJTSAU Extension Services — Rajendranagar, Hyderabad',
     specialty: 'Telangana Crops, Soil Health, Cotton, Rice, Chilli & Turmeric Farming',
     phone: '+914024015011',
-    whatsapp: '914024015011',
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&h=300&q=80',
+    whatsapp: null,
+    icon: '🎓',
     location: 'Rajendranagar, Hyderabad, Telangana',
     experience: 'State Agricultural University — Serving Telangana Farmers Since 1964',
     accentColor: '#3b82f6',
@@ -63,27 +51,13 @@ const expertsData = [
     tags: ['Telangana', 'Cotton', 'Rice', 'Chilli'],
   },
   {
-    id: 5,
-    name: 'Dr. Mangala Rai',
-    designation: 'Former Secretary — DARE, Ministry of Agriculture',
-    specialty: 'Agricultural Research, Biotechnology, Plant Breeding, Food Security',
-    phone: '+911123382629',
-    whatsapp: '911123382629',
-    photo: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=300&h=300&q=80',
-    location: 'Department of Agricultural Research, New Delhi',
-    experience: '40+ Years — Padma Bhushan Awardee, Crop Improvement Pioneer',
-    accentColor: '#8b5cf6',
-    available: 'Mon–Fri, 10 AM – 4 PM (via DARE Office)',
-    tags: ['Biotech', 'Breeding', 'Food Security'],
-  },
-  {
     id: 6,
     name: 'TNAU Farmer Helpline',
     designation: 'Tamil Nadu Agricultural University — Extension Centre',
     specialty: 'IPM, Pest Control, Bio-Pesticides, Coconut, Banana & Paddy Diseases',
     phone: '+914222431405',
-    whatsapp: '914222431405',
-    photo: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=300&h=300&q=80',
+    whatsapp: null,
+    icon: '🌾',
     location: 'TNAU Campus, Coimbatore, Tamil Nadu 641003',
     experience: 'Leading State Agri University — Serving Tamil Nadu Farmers',
     accentColor: '#10b981',
@@ -96,8 +70,8 @@ const expertsData = [
     designation: 'National Bureau of Soil Survey & Land Use Planning, Nagpur',
     specialty: 'Soil Health Cards, NPK Analysis, Soil Mapping, Organic Farming',
     phone: '+917122500386',
-    whatsapp: '917122500386',
-    photo: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&h=300&q=80',
+    whatsapp: null,
+    icon: '🧪',
     location: 'Seminary Hills, Nagpur, Maharashtra 440010',
     experience: 'ICAR Institute — India\'s Soil Mapping & Fertility Authority',
     accentColor: '#d97706',
@@ -111,7 +85,7 @@ const expertsData = [
     specialty: 'Live Mandi Prices, Online Crop Trading, APMC Regulations, eNAM Registration',
     phone: '18002700224',
     whatsapp: null,
-    photo: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=300&h=300&q=80',
+    icon: '📊',
     location: 'Pan India — Toll Free',
     experience: 'Official e-NAM Platform — 1000+ Mandis Connected Digitally',
     accentColor: '#06b6d4',
@@ -132,8 +106,8 @@ function renderExpertCard(expert, index) {
 
         <!-- Header: avatar + name -->
         <div class="expert-header">
-          <div class="expert-avatar-photo" style="border-color: ${expert.accentColor};">
-            <img src="${expert.photo}" alt="${expert.name}" loading="lazy" />
+          <div class="expert-avatar-photo" style="border-color: ${expert.accentColor}; display:flex; align-items:center; justify-content:center; font-size:1.75rem; background: ${expert.accentColor}1a;" aria-hidden="true">
+            ${expert.icon}
           </div>
           <div class="expert-info">
             <h3 class="expert-name">${expert.name}</h3>
@@ -197,15 +171,14 @@ export function renderExperts() {
       <!-- Hero Header -->
       <div class="experts-hero">
         <div class="experts-hero-badge">
-          <span class="experts-badge-verified">✓</span>
-          <span>AGRIFY VERIFIED SUPPORT NETWORK</span>
+          <span class="experts-badge-verified">🏛️</span>
+          <span>AGRIFY INSTITUTIONAL SUPPORT DIRECTORY</span>
         </div>
         <h1 class="experts-hero-title">${t('experts_title')}</h1>
         <p class="experts-hero-sub">${t('experts_desc')}</p>
         <div class="experts-trust-strip">
           <span class="experts-trust-pill">🏛️ Govt. Institutions</span>
           <span class="experts-trust-pill">🔬 Research Bodies</span>
-          <span class="experts-trust-pill">📞 Verified Numbers</span>
           <span class="experts-trust-pill">🆓 Many Toll-Free</span>
           <span class="experts-trust-pill">🌐 22 Languages</span>
         </div>
@@ -218,7 +191,7 @@ export function renderExperts() {
           <div class="expert-emergency-left">
             <span class="expert-emergency-icon">🚨</span>
             <div>
-              <div class="expert-emergency-title">Kisan Call Centre — Toll Free 24/7</div>
+              <div class="expert-emergency-title">Kisan Call Centre — Toll Free (6 AM – 10 PM)</div>
               <div class="expert-emergency-subtitle">Dial <strong>1800-180-1551</strong> for immediate agricultural assistance in 22 languages</div>
             </div>
           </div>
@@ -232,7 +205,7 @@ export function renderExperts() {
       <!-- Stats row -->
       <div class="experts-stats-row">
         <div class="experts-stat-item">
-          <div class="experts-stat-num">8</div>
+          <div class="experts-stat-num">${expertsData.length}</div>
           <div class="experts-stat-label">Support Channels</div>
         </div>
         <div class="experts-stat-divider"></div>
@@ -247,8 +220,8 @@ export function renderExperts() {
         </div>
         <div class="experts-stat-divider"></div>
         <div class="experts-stat-item">
-          <div class="experts-stat-num">24/7</div>
-          <div class="experts-stat-label">Kisan KCC</div>
+          <div class="experts-stat-num">6-10</div>
+          <div class="experts-stat-label">KCC Hours</div>
         </div>
       </div>
 

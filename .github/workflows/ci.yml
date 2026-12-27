@@ -1,0 +1,154 @@
+# AGRIFY CI quality gate.
+#
+# Runs on:
+#   - push to staging or fix/production-readiness
+#   - pull requests targeting main or staging
+#
+# No production credentials, secrets, or external services are used.
+
+name: CI
+
+on:
+  push:
+    branches: [staging, fix/production-readiness]
+  pull_request:
+    branches: [main, staging]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate ML models from backend/data
+        working-directory: backend
+        run: python retrain_models.py
+
+      - name: Compile-check backend Python files
+        working-directory: backend
+        run: python -m py_compile api.py auth.py auth_routes.py config.py csrf_utils.py database_config.py gemini_client.py init_db.py wait_for_db.py predictions.py agent/*.py etl/*.py alerts/*.py models/*.py
+
+      - name: Verify Alembic migrations on empty SQLite DB
+        working-directory: backend
+        run: |
+          rm -f /tmp/ci_alembic.db
+          DATABASE_URL="sqlite:////tmp/ci_alembic.db" alembic upgrade head
+          rm -f /tmp/ci_alembic.db
+
+      - name: Run backend test suite
+        working-directory: backend
+        run: |
+          python -m unittest discover -s tests -v
+          python -m unittest test_chat_safety.py test_agent_tools.py -v
+        env:
+          DATABASE_URL: "sqlite:///:memory:"
+          FLASK_ENV: "testing"
+          SECRET_KEY: "ci-test-only-secret-key"
+          JWT_SECRET_KEY: "ci-test-only-jwt-secret-key"
+          GEMINI_API_KEY: ""
+          OPENAI_API_KEY: ""
+          OPENWEATHERMAP_API_KEY: ""
+          NEWSAPI_KEY: ""
+
+  image_detection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: image_detection/requirements.txt
+
+      - name: Install image_detection dependencies
+        working-directory: image_detection
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile-check image_detection Python files
+        working-directory: image_detection
+        run: python -m py_compile app.py upload_validation.py
+
+      - name: Run image_detection test suite
+        working-directory: image_detection
+        run: python -m unittest test_screening_regression.py test_upload_validation.py test_inference.py -v
+        env:
+          FLASK_ENV: "testing"
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend API & routing smoke tests
+        working-directory: frontend
+        run: |
+          node test_api_base.js
+          node test_api_disease.js
+
+      - name: Run frontend production build
+        working-directory: frontend
+        run: npm run build
+
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for whitespace errors and non-UTF8 text files
+        run: |
+          git diff --check
+          non_utf8=$(find . \
+            -path ./.git -prune -o \
+            -path ./backend/.venv -prune -o \
+            -path ./image_detection/.venv -prune -o \
+            -path ./frontend/node_modules -prune -o \
+            -path ./frontend/dist -prune -o \
+            -path ./.vercel -prune -o \
+            -type f -print0 \
+            | xargs -0 file --mime-encoding 2>/dev/null \
+            | grep -vE "us-ascii|utf-8|binary" || true)
+          if [ -n "$non_utf8" ]; then
+            echo "Non-UTF-8 text files found:"
+            echo "$non_utf8"
+            exit 1
+          fi

@@ -5,6 +5,7 @@
 
 import { getMarketPrices } from '../api.js';
 import { showToast } from '../voice.js';
+import { t, getLang } from '../i18n.js';
 import {
   createMarketPriceChart,
   createPriceDistributionChart,
@@ -42,6 +43,18 @@ const AP_DISTRICTS = [
   'Visakhapatnam', 'West Godavari',
 ];
 
+// Crop categories for wholesale-to-retail conversion
+const CROP_CATEGORIES = [
+  { value: 'All', label: 'All Species' },
+  { value: 'cereals', label: 'Cereals & Grains' },
+  { value: 'pulses', label: 'Pulses & Legumes' },
+  { value: 'oilseeds', label: 'Oilseeds' },
+  { value: 'vegetables', label: 'Vegetables' },
+  { value: 'fruits', label: 'Fruits' },
+  { value: 'cash_crops', label: 'Cash Crops' },
+  { value: 'spices', label: 'Spices & Condiments' },
+];
+
 function getDistrictsForState(state) {
   if (state === 'Telangana') return TELANGANA_DISTRICTS;
   if (state === 'Andhra Pradesh') return AP_DISTRICTS;
@@ -57,9 +70,9 @@ export function renderMarket() {
           <span class="badge-dot"></span>
           <span>AGRIFY MANDI INTELLIGENCE ENGINE</span>
         </div>
-        <h1 class="market-title">📊 Real-Time Mandi Market Intelligence</h1>
+        <h1 class="market-title">${t('market_title')}</h1>
         <p class="market-subtitle">
-          Live wholesale market (mandi) commodity arrivals and modal prices across Telangana, Andhra Pradesh, and national agricultural markets.
+          ${t('market_subtitle')}
         </p>
         <div class="market-trust-strip">
           <span class="trust-pill"><span class="pill-icon">🏛️</span> Agmarknet & data.gov.in Verified</span>
@@ -152,6 +165,12 @@ export function renderMarket() {
           </div>
           <div class="form-group market-search-action">
             <button class="btn btn-primary btn-full" id="market-search-btn">📡 Fetch Live Prices</button>
+          </div>
+          <div class="form-group">
+            <label for="market-category">Crop Category</label>
+            <select class="form-select" id="market-category">
+              ${CROP_CATEGORIES.map(c => `<option value="${c.value}">${c.label}</option>`).join('')}
+            </select>
           </div>
         </div>
       </div>
@@ -271,6 +290,7 @@ function updateDistrictSelector(state) {
 async function searchMarket() {
   const crop = document.getElementById('market-crop')?.value;
   const state = document.getElementById('market-state')?.value.trim();
+  const category = document.getElementById('market-category')?.value;
 
   // Get district from either dropdown or text input
   const distSelect = document.getElementById('market-district-select');
@@ -307,11 +327,29 @@ async function searchMarket() {
   `;
 
   try {
-    const result = await getMarketPrices({ crop, state, district, location: state });
+    const result = await getMarketPrices({ crop, state, district, location: state, category });
 
     if (result.error) throw new Error(result.error);
 
     const markets = result.markets || [];
+
+    if (result.data_quality === 'unavailable' || result.is_fallback || result.fallback) {
+      const note = getLang() === 'te'
+        ? t('market_unavailable_desc')
+        : (result.data_quality_note || t('market_unavailable_desc'));
+      const checkedAt = result.fetch_timestamp
+        ? `<p class="market-empty-desc">${t('market_last_checked')} ${new Date(result.fetch_timestamp).toLocaleString()}</p>`
+        : '';
+      document.getElementById('market-results').innerHTML = `
+        <div class="card market-empty-card" role="status" style="margin-bottom:var(--sp-xl);">
+          <div style="font-size:2.2rem;margin-bottom:var(--sp-md);">📡</div>
+          <h3 class="market-empty-title">${t('market_unavailable_title')}</h3>
+          <p class="market-empty-desc">${note}</p>
+          ${checkedAt}
+        </div>
+      `;
+      return;
+    }
 
     let html = '';
 
@@ -332,9 +370,14 @@ async function searchMarket() {
     html += `
       <div class="market-kpi-grid" style="margin-bottom:var(--sp-xl);">
         <div class="stat-card market-stat-card">
-          <div class="stat-label">Avg Modal Price</div>
+          <div class="stat-label">Mandi Wholesale Price (Farmer Sell)</div>
           <div class="stat-value">₹${result.avg_price_per_kg}</div>
-          <div class="stat-sub">per kg</div>
+          <div class="stat-sub">per kg (modal)</div>
+        </div>
+        <div class="stat-card market-stat-card">
+          <div class="stat-label">Est. Local Retail Price (Consumer)</div>
+          <div class="stat-value" style="color:var(--c-accent);">₹${result.retail_multiplier_info?.category_stats?.[result.category?.toLowerCase()]?.est_retail_min_kg || (result.avg_price_per_kg * 1.5).toFixed(0)} – ₹${result.retail_multiplier_info?.category_stats?.[result.category?.toLowerCase()]?.est_retail_max_kg || (result.avg_price_per_kg * 2.0).toFixed(0)}</div>
+          <div class="stat-sub">per kg retail range</div>
         </div>
         <div class="stat-card market-stat-card">
           <div class="stat-label">Highest Modal Price</div>
@@ -394,8 +437,9 @@ async function searchMarket() {
               <thead>
                 <tr>
                   <th>#</th><th>Market (Mandi)</th><th>District</th>
-                  <th>Variety</th><th>₹/kg (Modal)</th><th>₹/Quintal (Min)</th>
-                  <th>₹/Quintal (Max)</th><th>₹/Quintal (Modal)</th><th>Date</th>
+                  <th>Variety</th><th>Wholesale Mandi Rate (₹/kg)</th>
+                  <th>Est. Local Retail Rate (₹/kg)</th>
+                  <th>₹/Quintal (Min)</th><th>₹/Quintal (Max)</th><th>₹/Quintal (Modal)</th><th>Date</th>
                 </tr>
               </thead>
               <tbody>
@@ -406,6 +450,7 @@ async function searchMarket() {
                     <td>${m.district || '—'}</td>
                     <td style="font-size:0.8rem;">${m.variety || '—'}</td>
                     <td style="font-weight:700;color:var(--c-text);">₹${m.price_per_kg}</td>
+                    <td style="color:var(--c-accent);font-weight:700;">${m.est_retail_display || '₹0 – ₹0'}</td>
                     <td>₹${m.min_price_per_quintal || '—'}</td>
                     <td>₹${m.max_price_per_quintal || '—'}</td>
                     <td style="color:var(--c-primary-light);font-weight:700;">₹${m.price_per_quintal}</td>
@@ -417,6 +462,11 @@ async function searchMarket() {
           </div>
           <div class="market-table-footer">
             ${result.data_quality_note || 'Prices are reported by regulated markets under Agmarknet. Verify with your local mandi commission agent.'}
+            <div class="market-retail-footnote" style="margin-top:8px;font-size:0.75rem;color:var(--c-text-muted);border-top:1px solid var(--c-border);padding-top:8px;">
+              📋 Mandi wholesale rates fetched live from Agmarknet (APMC). Retail ranges estimated using regional market supply multipliers
+              (Vegetables 1.5×–2.0×, Fruits 1.4×–1.8×, Pulses 1.2×–1.4×, Cereals 1.1×–1.3×, Oilseeds 1.2×–1.5×, Spices 1.3×–1.7×, Cash Crops 1.3×–1.6×).
+              Actual retail prices vary by location, transport, and retailer margin — verify at your local market.
+            </div>
           </div>
         </div>
       `;

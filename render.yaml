@@ -1,0 +1,79 @@
+# ==============================================================
+# AGRIFY Render Blueprint — Staging Backend Services
+# ==============================================================
+# Isolated staging deployment configuration for Render.
+# Existing production services (agri-connect-main-app, agri-connect-image)
+# are kept separate and untouched.
+#
+# Usage:
+#   1. In Render Dashboard → Blueprints → New Blueprint Instance.
+#   2. Select the repository and choose branch (e.g. 'staging').
+#   3. Render auto-provisions:
+#      - agri-connect-main-app-staging (Flask Core Backend)
+#      - agri-connect-image-staging    (Crop Doctor Microservice)
+#   4. Enter your external Neon PostgreSQL connection string in
+#      DATABASE_URL in the Render Dashboard (sync: false).
+#   5. Verify ALLOWED_ORIGINS matches the exact Vercel staging domain.
+# ==============================================================
+
+services:
+  # -----------------------------------------------------------
+  # Flask Core Backend (API, Farm Persistence, Agent) — STAGING
+  # -----------------------------------------------------------
+  - type: web
+    name: agri-connect-main-app-staging
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python retrain_models.py
+    startCommand: alembic upgrade head && gunicorn api:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ALLOWED_ORIGINS
+        value: "https://agrify-staging.vercel.app"
+      - key: FRONTEND_URL
+        value: "https://agrify-staging.vercel.app"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      # Note: Frontend communicates directly with Crop Doctor via VITE_IMAGE_API_BASE_URL
+      # GEMINI_API_KEY      (optional, for live AI Agent tests)
+      # OPENAI_API_KEY      (optional, fallback AI)
+      # OPENWEATHERMAP_API_KEY (optional, live weather ETL)
+      # NEWSAPI_KEY         (optional, live news feed)
+
+  # -----------------------------------------------------------
+  # TensorFlow Crop Doctor Microservice — STAGING
+  # -----------------------------------------------------------
+  - type: web
+    name: agri-connect-image-staging
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: image_detection
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 180
+    healthCheckPath: /
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: ALLOWED_ORIGINS
+        value: "https://agrify-staging.vercel.app"
+      - key: FRONTEND_URL
+        value: "https://agrify-staging.vercel.app"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"

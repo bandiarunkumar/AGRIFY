@@ -7,8 +7,9 @@ import { predictDisease } from '../api.js';
 import { getLang } from '../i18n.js';
 import { showToast } from '../voice.js';
 
-// Detailed, real treatment database based on detected disease
-// Each entry has specific dosage, timing, prevention steps (NOT generic)
+// Detailed treatment database — NON-PRESCRIPTIVE guidance only.
+// No exact chemical dosages are provided. Users must consult a local
+// agricultural officer/extension officer and the product label.
 const DISEASE_TREATMENT_DB = {
   'Early Blight': {
     severity: 'medium',
@@ -20,16 +21,16 @@ const DISEASE_TREATMENT_DB = {
       'Stems and tubers may also show sunken brown lesions',
     ],
     treatment: [
-      { step: 'Immediate Spray', detail: 'Mancozeb 75% WP — 2.5 g/litre of water. Spray on all foliage, cover undersides of leaves.' },
-      { step: 'Follow-up (7 days later)', detail: 'Chlorothalonil 75% WP — 2 g/litre. Repeat every 7–10 days if disease persists.' },
-      { step: 'Alternative Organic', detail: 'Trichoderma viride (10 g/litre) OR copper oxychloride 50% WP (3 g/litre).' },
+      { step: 'Consult Expert', detail: 'Contact local KVK/agriculture officer for appropriate fungicide recommendation and product label instructions.' },
+      { step: 'Cultural Control', detail: 'Ensure good airflow between plants. Remove and destroy severely infected leaves. Avoid overhead irrigation — use drip or furrow method.' },
+      { step: 'Organic Options', detail: 'Discuss Trichoderma viride or copper-based fungicides with your local extension officer before application.' },
     ],
     prevention: [
       'Rotate crops every 2–3 years (avoid planting potato/tomato in same field)',
       'Remove and destroy infected plant debris after harvest',
       'Ensure adequate spacing (60×20 cm) for air circulation',
       'Avoid overhead irrigation — use drip or furrow method',
-      'Treat seed tubers with Mancozeb dip (2.5 g/litre for 15 min) before planting',
+      'Use certified disease-free seed tubers',
     ],
     estimatedLoss: '20–40% yield loss if untreated. Early treatment can save 80% of the crop.',
   },
@@ -43,17 +44,16 @@ const DISEASE_TREATMENT_DB = {
       'Stems turn dark and collapse; tubers rot with foul smell',
     ],
     treatment: [
-      { step: 'URGENT First Spray', detail: 'Cymoxanil 8% + Mancozeb 64% WP (Curzate M8) — 3 g/litre. Spray immediately on all plants.' },
-      { step: 'Second Spray (5 days)', detail: 'Metalaxyl 8% + Mancozeb 64% WP (Ridomil Gold) — 2.5 g/litre. Cover ALL foliage.' },
-      { step: 'Copper Backup', detail: 'Bordeaux mixture (1%) OR copper hydroxide 77% WP (2 g/litre) as protective spray.' },
-      { step: 'Remove Infected Plants', detail: 'Pull out and BURN severely infected plants immediately. Do not compost them.' },
+      { step: 'URGENT — Consult Expert', detail: 'Contact local KVK/agriculture officer IMMEDIATELY for appropriate fungicide recommendation. This is a crop emergency.' },
+      { step: 'Remove Infected Plants', detail: 'Pull out and safely dispose of severely infected plants immediately. Do not compost them.' },
+      { step: 'Protective Measures', detail: 'Discuss copper-based protective sprays with your extension officer before applying to remaining plants.' },
     ],
     prevention: [
       'Plant certified disease-free seed tubers only',
       'Use resistant varieties: Kufri Jyoti, Kufri Badshah, Kufri Girdhari',
       'Avoid planting in low-lying, waterlogged areas',
       'Destroy all volunteer potato plants (self-sown from previous season)',
-      'Prophylactic spray with Mancozeb if weather forecast shows continuous rain + cool temp',
+      'Consult local KVK for prophylactic spray schedule during cool, rainy weather',
     ],
     estimatedLoss: '80–100% crop loss if untreated! This is a crop emergency. Seek KVK help if widespread.',
   },
@@ -63,9 +63,9 @@ const DISEASE_TREATMENT_DB = {
     cause: 'Your plant leaf shows no signs of disease. The crop appears to be in good condition.',
     symptoms: [],
     treatment: [
-      { step: 'Continue Regular Care', detail: 'Maintain current watering schedule. Irrigate every 7–10 days depending on soil moisture.' },
-      { step: 'Scheduled Nutrition', detail: 'Apply 50 kg Urea/ha at 30 days after planting (earthing-up stage). Follow with 25 kg MOP/ha.' },
-      { step: 'Preventive Spray', detail: 'Prophylactic Mancozeb 2.5 g/litre spray every 15 days during monsoon to prevent fungal attack.' },
+      { step: 'Continue Regular Care', detail: 'Maintain current watering schedule. Monitor soil moisture and irrigate as needed.' },
+      { step: 'Scheduled Monitoring', detail: 'Regular field inspection for early signs of disease. Consult KVK for season-appropriate nutrition plan.' },
+      { step: 'Preventive Monitoring', detail: 'Weekly field walks during monsoon to check for early fungal symptoms. Seek KVK guidance if spots appear.' },
     ],
     prevention: [
       'Monitor field daily for any yellowing or spots on lower leaves',
@@ -441,7 +441,7 @@ export function initCropDoctor() {
 
     const isHealthy = data.is_healthy;
     const diag = data.diagnosis || {};
-    const scores = data.all_scores || [];
+    const scores = data.differential_diagnosis || data.all_scores || [];
     const diseaseName = diag.name || 'Unknown';
 
     // Get detailed treatment info from our local DB

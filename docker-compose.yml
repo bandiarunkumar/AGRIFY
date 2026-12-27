@@ -1,16 +1,42 @@
-version: '3.8'
-
 services:
-  agrify-backend:
+  web:
     build: .
-    container_name: agrify_backend_prod
+    # Host port 5001 maps to container port 5000 (avoids macOS AirPlay on host :5000).
+    # Inside the container Gunicorn listens on 0.0.0.0:5000, so the internal
+    # healthcheck calls http://127.0.0.1:5000/api/health; from your host machine
+    # use http://localhost:5001/api/health.
     ports:
-      - "5000:5000"
+      - "5001:5000"
     env_file:
       - backend/.env
-    restart: always
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/agro_db
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
+      start_period: 20s
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: agro_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agro_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

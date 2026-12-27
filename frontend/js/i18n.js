@@ -2,7 +2,14 @@
 // AGRIFY i18n — English + Telugu Full Translation
 // ============================================================
 
-let lang = 'en';
+let lang = (() => {
+  try {
+    const saved = localStorage.getItem('lang');
+    return saved && ['en', 'te'].includes(saved) ? saved : 'en';
+  } catch {
+    return 'en';
+  }
+})();
 const listeners = [];
 
 const strings = {
@@ -157,6 +164,13 @@ const strings = {
     expert_call: 'Call Now',
     expert_whatsapp: 'WhatsApp',
     expert_specialty: 'Specialty: ',
+
+    // Market
+    market_title: '📊 Mandi Market Prices',
+    market_subtitle: 'Look up current wholesale market prices from Agmarknet when available. Fallback estimates are never shown as live prices.',
+    market_unavailable_title: 'Live market prices unavailable',
+    market_unavailable_desc: 'Current Agmarknet prices could not be retrieved. No live prices are shown; please try again later.',
+    market_last_checked: 'Last checked:',
   },
   te: {
     // Navbar
@@ -309,6 +323,13 @@ const strings = {
     expert_call: 'ఇప్పుడే కాల్ చేయండి',
     expert_whatsapp: 'వాట్సాప్',
     expert_specialty: 'ప్రత్యేకత: ',
+
+    // Market
+    market_title: '📊 మండి మార్కెట్ ధరలు',
+    market_subtitle: 'అందుబాటులో ఉన్నప్పుడు Agmarknet నుండి ప్రస్తుత హోల్‌సేల్ మండి ధరలను చూడండి. అంచనా ధరలను ప్రత్యక్ష ధరలుగా చూపము.',
+    market_unavailable_title: 'ప్రస్తుత మార్కెట్ ధరలు అందుబాటులో లేవు',
+    market_unavailable_desc: 'ప్రస్తుత Agmarknet ధరలను పొందలేకపోయాము. ప్రత్యక్ష ధరలు చూపబడటం లేదు; దయచేసి కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
+    market_last_checked: 'చివరిగా తనిఖీ చేసిన సమయం:',
   }
 };
 
@@ -317,7 +338,11 @@ export function t(key) {
 }
 
 export function setLang(l) {
+  if (!['en', 'te'].includes(l)) return;
   lang = l;
+  try {
+    localStorage.setItem('lang', l);
+  } catch {}
   listeners.forEach(fn => fn(l));
 }
 
@@ -326,7 +351,12 @@ export function getLang() { return lang; }
 export function onLangChange(fn) {
   listeners.push(fn);
   window.addEventListener('langChange', (e) => {
-    lang = e.detail;
+    const next = e.detail;
+    if (!['en', 'te'].includes(next)) return;
+    lang = next;
+    try {
+      localStorage.setItem('lang', next);
+    } catch {}
     fn(lang);
   });
 }

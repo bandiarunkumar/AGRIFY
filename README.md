@@ -1,205 +1,152 @@
-# 🌾 AGRIFY — GPS-First Precision Agriculture Platform
+# AGRIFY — GPS-First Precision Agriculture Platform
 
-<div align="center">
+Smart farming assistant built with a Flask backend, a Vite + vanilla JavaScript frontend, scikit-learn crop/fertilizer models, and an optional TensorFlow/Keras potato leaf disease screening service.
 
-![Platform](https://img.shields.io/badge/Platform-AgriTech-059669?style=for-the-badge&labelColor=ECFDF5)
-![Status](https://img.shields.io/badge/Status-Active-3B82F6?style=for-the-badge&labelColor=F0F9FF)
-![License](https://img.shields.io/badge/License-MIT-0D9488?style=for-the-badge&labelColor=ECFDF5)
+> **Staging demo:** [https://agrify-staging.vercel.app](https://agrify-staging.vercel.app)
 
-[![Python](https://img.shields.io/badge/Python-3.11+-059669?style=flat-square&logo=python&logoColor=white&labelColor=ECFDF5)](https://python.org)
-[![Flask](https://img.shields.io/badge/Flask-3.0.3-3B82F6?style=flat-square&logo=flask&logoColor=white&labelColor=F0F9FF)](https://flask.palletsprojects.com)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.x-0D9488?style=flat-square&logo=tailwindcss&logoColor=white&labelColor=ECFDF5)](https://tailwindcss.com)
-[![Google Gemini](https://img.shields.io/badge/Google_Gemini-3.6_Flash-059669?style=flat-square&logo=google&logoColor=white&labelColor=ECFDF5)](https://ai.google.dev)
-[![OpenWeather](https://img.shields.io/badge/OpenWeather-API-3B82F6?style=flat-square&logo=openweathermap&logoColor=white&labelColor=F0F9FF)](https://openweathermap.org)
-[![ISRIC SoilGrids](https://img.shields.io/badge/ISRIC_SoilGrids-v2-0D9488?style=flat-square&logo=leaflet&logoColor=white&labelColor=ECFDF5)](https://soilgrids.org)
+## Screenshots
 
-**Smart Farming. Made Simple. For Every Farmer.**
+<!-- Add screenshots under docs/screenshots/ and update the links below. -->
+| View | Screenshot |
+| :--- | :--- |
+| Home & Navigation | _Placeholder: `docs/screenshots/home.png`_ |
+| Farm Analyzer | _Placeholder: `docs/screenshots/analyzer.png`_ |
+| Weather & Alerts | _Placeholder: `docs/screenshots/weather.png`_ |
+| Market Prices | _Placeholder: `docs/screenshots/market.png`_ |
+| Crop Doctor | _Placeholder: `docs/screenshots/crop-doctor.png`_ |
+| Copilot Chat | _Placeholder: `docs/screenshots/chatbot.png`_ |
 
-> AGRIFY is an enterprise-grade GPS-first precision agriculture platform that combines real-time telemetry, satellite soil intelligence, machine learning, and Google's Gemini 3.6 Flash to deliver actionable crop, fertilizer, irrigation, and disease insights tailored to agricultural ecosystems.
+## What's Included
 
-</div>
+- **GPS-first farm analysis** (`POST /api/farm/analyze`): reverse geocoding, OpenWeatherMap telemetry, ISRIC SoilGrids v2 lookup (with manual soil override), crop suitability scoring, fertilizer guidance, and irrigation estimates.
+- **ML crop & fertilizer predictions** (`POST /api/predict/crop`, `POST /api/predict/fertilizer`) using the trained models in `backend/models/`.
+- **Weather & alerts** (`GET /api/weather/coords`, `GET /api/forecast/coords`, `GET /api/alerts`, `GET /api/news`).
+- **Market prices** (`POST /api/market-prices`, `GET /api/market-prices/state`) with Agmarknet/fallback support.
+- **Crop Doctor** (`image_detection/app.py`): potato leaf disease screening (Early Blight, Late Blight, Healthy) with a non-prescriptive offline color-analysis fallback in the browser.
+- **Bilingual Copilot chat** (`POST /api/chat`, English & Telugu) using `google-genai` when `GEMINI_API_KEY` is set, with safe rule-based fallbacks.
+- **Authentication** (`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`) using HttpOnly JWT cookies, double-submit CSRF tokens (`XSRF-TOKEN` / `X-XSRF-TOKEN`), and rate limiting on login and register (requires PostgreSQL via `DATABASE_URL`).
+- **Institutional support directory** (`frontend/js/pages/experts.js`) with public helpline numbers and neutral icons.
 
----
+## Architecture
 
-## 🏗️ System Architecture & Telemetry Pipeline
+- `backend/` — Flask 3.0.3 API, SQLAlchemy 2.0 + Alembic migrations (`backend/migrations/`), scikit-learn models, ETL modules, and authentication.
+- `frontend/` — Vite 7 SPA (vanilla JS + CSS). On Vercel, `frontend/vercel.json` rewrites `/api/*` to the backend so HttpOnly `SameSite=Lax` auth and CSRF cookies stay same-origin.
+- `image_detection/` — Separate Flask + TensorFlow/Keras microservice for potato leaf image screening.
 
-```mermaid
-%%{init: {'theme': 'default', 'themeVariables': { 'fontFamily': 'sans-serif', 'fontSize': '14px', 'lineColor': '#2563EB', 'tertiaryColor': '#F3F4F6'}}}%%
-flowchart TD
-    subgraph INPUT ["📡 GPS-First Telemetry Input"]
-        A1["🗺️ GPS Coordinates<br/>Lat / Lon"]
-        A2["🌦️ OpenWeather API<br/>Live Conditions & Forecast"]
-        A3["🛰️ ISRIC SoilGrids v2<br/>NPK, pH, Organic Carbon"]
-    end
-    
-    subgraph CORE ["⚙️ Flask Core Engine"]
-        B1["🔍 Geocoding & Location Validation"]
-        B2["🧮 Feasibility Filter & Season-Aware Logic"]
-        B3["📊 Data Normalization & Quality Checks"]
-    end
-    
-    subgraph INTELLIGENCE ["🧠 AI & ML Intelligence Layer"]
-        C1["🤖 Gemini 3.6 Flash<br/>Agricultural Copilot"]
-        C2["🌾 ML Crop Recommendation<br/>Suitability Scoring"]
-        C3["🧪 Stage-Wise NPK<br/>Fertilizer Engine"]
-        C4["🔬 Crop Doctor<br/>Image Screening"]
-    end
-    
-    subgraph OUTPUT ["💡 Client Interface & Advisory"]
-        D1["📈 Interactive Dashboard"]
-        D2["🗓️ Crop Advisory Cards"]
-        D3["💧 Irrigation Guidance"]
-        D4["🚨 Smart Alerts"]
-    end
-    
-    A1 --> B1
-    A2 --> B3
-    A3 --> B3
-    B1 --> B2
-    B2 --> C2
-    B3 --> C2
-    B3 --> C3
-    C2 --> D2
-    C3 --> D3
-    C1 --> D1
-    C4 --> D2
-    C1 --> D4
-```
+## Local Setup (Fresh Clone)
 
-## 🚀 Key Modules
+### Prerequisites
+- Python **3.11** or **3.12** (recommended for pinned ML dependencies)
+- Node.js **18+** and npm
+- PostgreSQL **15+** (required for authentication & database persistence; optional for stateless endpoints)
 
-| Module | Description |
-| :------- | :----------- |
-| **🤖 Gemini 3.6 Flash Copilot** | Multilingual agricultural assistant with bilingual support (English/Telugu), agricultural safety checks, JSON-structured outputs, and intelligent rule-based fallback. |
-| **🛰️ GPS-First Telemetry Engine** | Precise coordinate validation powering real-time OpenWeather telemetry and ISRIC SoilGrids v2 soil intelligence with full provenance tracking. |
-| **🌾 ML Crop & Fertilizer Advisory** | Season-aware recommendations with perennial crop separation, hybrid ML+feasibility scoring, and stage-wise NPK guidance with organic alternatives. |
-
-## ⚡ Quick Start
-
-<details>
-<summary><strong>🔧 Backend Setup (Flask)</strong></summary>
+### 1. Backend
 
 ```bash
-# Navigate to backend
 cd backend
-
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install dependencies
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-pip install PyJWT flask-limiter flask-wtf google-genai
 
-# Start the server
-python api.py
+cp .env.example .env
+# Edit backend/.env:
+#   FLASK_ENV=development
+#   COOKIE_SECURE=false
+#   SECRET_KEY=<random-string>
+#   JWT_SECRET_KEY=<different-random-string>
+#   DATABASE_URL=postgresql://user:password@localhost:5432/agrify_dev
+#   CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+#   Optional: OPENWEATHERMAP_API_KEY, GEMINI_API_KEY, GEMINI_MODEL, NEWSAPI_KEY, DATA_GOV_API_KEY
+
+# Generate ML models from backend/data/*.csv (required on a fresh clone)
+python retrain_models.py
+
+# Initialize database schema (safe no-op if tables already exist)
+python init_db.py
+
+# Start the backend on port 5001 (matches frontend/.env.example)
+gunicorn --bind 127.0.0.1:5001 --pythonpath . api:app
 ```
 
-</details>
-
-<details>
-<summary><strong>⚙️ Environment Configuration (.env)</strong></summary>
-
-```env
-# Database
-DATABASE_URL=postgresql://user:password@localhost:5432/agrify_dev
-
-# AI & External APIs
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.6-flash
-OPENWEATHERMAP_API_KEY=your_openweathermap_api_key
-NEWSAPI_KEY=your_newsapi_key
-
-# Security
-SECRET_KEY=your_secure_secret_key
-JWT_SECRET_KEY=your_jwt_secret_key
-
-# Optional
-COOKIE_SECURE=false
-FLASK_ENV=development
+Verify the backend:
+```bash
+curl http://127.0.0.1:5001/api/health
 ```
 
-</details>
-
-<details>
-<summary><strong>🚀 Frontend Preview (Vite + Tailwind)</strong></summary>
+### 2. Frontend
 
 ```bash
-# Navigate to frontend
 cd frontend
-
-# Install dependencies
 npm install
-
-# Start development server
+cp .env.example .env
+# Local dev default in .env:
+#   VITE_API_BASE_URL=http://localhost:5001
+#   VITE_IMAGE_API_BASE_URL=https://agri-connect-image.onrender.com
 npm run dev
+```
 
-# Build for production
+Open `http://localhost:5173`.
+
+To build for production:
+```bash
+cd frontend
 npm run build
 ```
 
-</details>
+> **Production on Vercel & Render:** Leave `VITE_API_BASE_URL` unset on Vercel so API requests use relative `/api/*` paths, which `frontend/vercel.json` rewrites to the Render backend (keeping `SameSite=Lax` auth and CSRF cookies first-party). On Render (`render.yaml`), `DATABASE_URL` uses `sync: false` for an external Neon PostgreSQL database entered in the Render dashboard; `SECRET_KEY` and `JWT_SECRET_KEY` are auto-generated, `COOKIE_SECURE` is `"true"`, and `alembic upgrade head` runs automatically before Gunicorn starts.
 
-## 📡 API Reference
+### 3. Docker (Backend + PostgreSQL)
 
-| Method | Endpoint | Description | Request Payload |
-| :------- | :--------- | :----------- | :-------------- |
-| `GET` | `/api/health` | System health & database connectivity status | — |
-| `POST` | `/api/farm/analyze` | GPS-first comprehensive farm analysis with crop recommendations | `{latitude, longitude, season, area_acres, ...}` |
-| `POST` | `/api/chat` | Gemini 3.6 Flash bilingual agricultural copilot | `{message, language: "en\|te"}` |
-| `GET` | `/api/weather/coords` | Live weather telemetry by GPS coordinates | `?lat={}&lon={}` |
-| `GET` | `/api/soil/coords` | ISRIC SoilGrids v2 data by GPS coordinates | `?lat={}&lon={}` |
-| `POST` | `/api/predict/crop` | ML-powered crop suitability prediction | `{N,P,K,temperature,humidity,ph,rainfall}` |
-| `POST` | `/api/auth/login` | Secure authentication (HttpOnly cookies) | `{email, password}` |
+```bash
+cp backend/.env.example backend/.env
+# Fill in SECRET_KEY, JWT_SECRET_KEY, and any optional API keys in backend/.env
 
-## 🛠️ Technology Stack
+docker compose up --build
+```
 
-| Category | Technologies |
-| :-------- | :------------ |
-| **Backend** | Flask 3.0.3, SQLAlchemy, Flask-CORS, Flask-WTF, Flask-Limiter |
-| **AI/ML** | Google Gemini 3.6 Flash, scikit-learn, TensorFlow, NumPy, Pandas |
-| **Data Sources** | OpenWeatherMap API, ISRIC SoilGrids v2, data.gov.in (Agmarknet), NewsAPI |
-| **Frontend** | Vite, Vanilla JavaScript, Tailwind CSS, Lucide Icons |
-| **Database** | PostgreSQL 17 |
-| **Security** | JWT with HttpOnly cookies, CSRF protection, Rate limiting, Token blacklisting |
+The backend listens on container port **`5000`**, mapped to host port **`5001`** (`5001:5000` in `docker-compose.yml` to avoid macOS AirPlay Receiver on host port `5000`):
+- **From your host machine / frontend:** `http://localhost:5001/api/health`
+- **Inside the container (Docker healthcheck):** `http://127.0.0.1:5000/api/health`
 
-## ✨ Core Features
+The entrypoint waits for PostgreSQL (`backend/wait_for_db.py`), runs `backend/init_db.py` once, and starts Gunicorn with `--pythonpath /app/backend api:app`. Both `db` and `web` include Docker healthchecks (`pg_isready` and `http://127.0.0.1:5000/api/health`).
 
-- **GPS-First Architecture**: All recommendations driven by precise latitude/longitude coordinates
-- **Real-Time Telemetry**: Live weather forecasts and satellite-derived soil intelligence
-- **AI-Powered Advisory**: Gemini 3.6 Flash provides multilingual, context-aware farming guidance
-- **Smart Crop Recommendations**: Season-aware filtering with perennial crop separation
-- **Precision Fertilization**: Stage-wise NPK calculations with organic alternatives
-- **Crop Doctor**: AI-assisted disease detection with 5/5 regression-tested safety screening
-- **Market Intelligence**: Live mandi prices across Indian markets
-- **Bilingual Support**: Seamless English and Telugu interface
-- **Responsive Design**: Optimized experience across desktop and mobile devices
+### 4. Crop Doctor Service (Optional, Local)
 
-## 🔐 Security & Compliance
+```bash
+cd image_detection
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
 
-- **Secure Secrets**: Credentials isolated in environment variables (`.env` git-ignored)
-- **Authentication**: HttpOnly cookie-based JWT with CSRF protection
-- **Rate Limiting**: Distributed protection on sensitive endpoints
-- **Input Validation**: Comprehensive sanitization and SQL injection prevention
-- **Password Security**: Werkzeug secure password hashing
-- **Session Management**: Token revocation via blacklist
+## Security Notes
 
-## 🤝 Contributing
+- Debug mode is **disabled** outside `FLASK_ENV=development` (and requires `FLASK_DEBUG=true`).
+- `SECRET_KEY` and `JWT_SECRET_KEY` are **required** outside local development (no hardcoded public fallback).
+- CORS only allows origins listed in `CORS_ORIGINS`, `ALLOWED_ORIGINS`, or `FRONTEND_URL` (wildcards are rejected).
+- State-changing endpoints use double-submit CSRF protection (`XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header).
+- Login and registration are rate-limited via `flask-limiter` (`RATELIMIT_LOGIN`, `RATELIMIT_REGISTER`; configure `LIMITER_STORAGE_URI=redis://...` for multi-worker deployments). Failed logins also enforce a short per-account cooldown by normalized email or phone (`LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_COOLDOWN_SECONDS`).
+- `TRUSTED_PROXY_COUNT=1` is set for single-proxy deployments (such as Render) so direct callers cannot spoof `X-Forwarded-For` to bypass IP rate limits.
+- Do not commit `.env`, `.env.local`, databases (`*.db`), uploaded images, or training datasets.
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+## Running Tests
 
-## 📄 License
+```bash
+# Backend unit tests
+cd backend
+.venv/bin/python -m unittest discover tests
+.venv/bin/python -m unittest test_chat_safety.py
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+# Image detection regression tests
+cd image_detection
+.venv/bin/python test_screening_regression.py
 
-<div align="center">
+# Frontend build check
+cd frontend
+npm run build
+```
 
-**Built with 💚 for Indian Farmers**
+## License
 
-*Empowering precision agriculture through intelligent technology*
-
-</div>
+MIT

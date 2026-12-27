@@ -9,9 +9,11 @@ venv/
 # Trained models (too large for GitHub)
 models/*.pkl
 
-# Datasets (too large for GitHub)
+# Datasets (too large for GitHub, except small training CSVs needed for model generation)
 data/*.csv
 !data/README.md
+!data/Crop_recommendation.csv
+!data/fertilizer_recommendation.csv
 
 # Environment secrets
 .env

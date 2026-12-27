@@ -77,11 +77,23 @@ if os.path.exists(fert_file):
     le_fert = LabelEncoder()
     y2 = le_fert.fit_transform(df2[target_col].astype(str))
 
-    # Work on feature columns only
-    df3 = df2.drop(columns=[target_col]).copy()
+    # Normalize column names so Temperature/Humidity match predictions.py's 19 features
+    df2.rename(columns={'Temperature': 'temperature', 'Humidity': 'humidity'}, inplace=True)
+
+    # Select the exact 19 feature columns expected by predictions.py
+    expected_features = [
+        'soil_type', 'soil_ph', 'soil_moisture', 'organic_carbon',
+        'electrical_conductivity', 'N', 'P', 'K',
+        'temperature', 'humidity', 'rainfall',
+        'crop_type', 'growth_stage', 'season',
+        'irrigation', 'previous_crop', 'region',
+        'fertilizer_usage', 'yield_last',
+    ]
+    available_features = [c for c in expected_features if c in df2.columns]
+    df3 = df2[available_features].copy()
 
     # Encode ALL object dtype columns
-    encoders = {}
+    encoders = {'fertilizer': le_fert}
     for col in list(df3.columns):
         if df3[col].dtype == object:
             le_col = LabelEncoder()
@@ -105,7 +117,7 @@ if os.path.exists(fert_file):
     print(f"  Feature columns: {feature_cols2}")
 
     joblib.dump(model2, os.path.join(MODEL_DIR, 'fertilizer_model.pkl'))
-    joblib.dump(le_fert, os.path.join(MODEL_DIR, 'fertilizer_encoder.pkl'))
+    joblib.dump(encoders, os.path.join(MODEL_DIR, 'fertilizer_encoder.pkl'))
     joblib.dump(feature_cols2, os.path.join(MODEL_DIR, 'fertilizer_feature_cols.pkl'))
 
     if encoders:

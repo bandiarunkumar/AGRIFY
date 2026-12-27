@@ -317,7 +317,7 @@ async function handleSend() {
     appendMessage('bot', responseText);
   } catch (err) {
     removeTyping(typingId);
-    appendMessage('bot', `⚠️ **Connection Error**\n\n${err.message}\n\nPlease check your connection or wait for the server to wake up (30-60 seconds on Render free tier).`);
+    appendMessage('bot', `⚠️ **Connection Error**\n\n${err.message}\n\nPlease check your connection or wait briefly and try again.`);
   }
 }
 

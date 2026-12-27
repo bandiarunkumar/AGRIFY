@@ -1,37 +1,119 @@
 // ============================================================
 // Agri-Connect — Production API Client
-// GPS-first coordinate-based calls to production Flask backend
+// GPS-first coordinate-based calls to Flask backend
 // ============================================================
 
-const API_BASE = 'https://agri-connect-main-app.onrender.com';
-const DISEASE_API_BASE = 'https://agri-connect-image.onrender.com';
+const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
+const CONFIGURED_API_BASE = (env.VITE_API_BASE_URL || env.VITE_API_BASE || '').trim().replace(/\/+$/, '');
+const IS_LOCALHOST = typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+);
 
-// Retry-aware fetch with timeout
+// In local dev without env vars, default to http://localhost:5001.
+// In deployed environments without env vars, use same-origin ('') so Vercel's
+// /api/* rewrite keeps HttpOnly SameSite=Lax auth and CSRF cookies first-party.
+const API_BASE = CONFIGURED_API_BASE || (IS_LOCALHOST ? 'http://localhost:5001' : '');
+const DISEASE_API_BASE = (env.VITE_IMAGE_API_BASE_URL || env.VITE_DISEASE_API_BASE || 'https://agri-connect-image.onrender.com').trim().replace(/\/+$/, '');
+
+// Backend availability state. Distinguishes network failures / timeouts
+// from ordinary HTTP errors so the UI can show a clear "backend unavailable"
+// message instead of a misleading success response.
+let backendUnavailable = false;
+
+export function isBackendUnavailable() {
+  return backendUnavailable;
+}
+
+export function resetBackendUnavailable() {
+  backendUnavailable = false;
+}
+
+// Read XSRF-TOKEN cookie for CSRF double-submit protection.
+function getCsrfToken() {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match('(?:^|; )XSRF-TOKEN=([^;]*)');
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+// Retry-aware fetch with timeout and CSRF protection.
 async function apiFetch(endpoint, options = {}, retries = 2) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const method = (options.method || 'GET').toUpperCase();
+  const isStateChanging = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  const { headers: optionHeaders, ...restOptions } = options;
+  const mergedHeaders = {
+    'Content-Type': 'application/json',
+    ...optionHeaders,
+  };
+
+  // Attach CSRF token for state-changing requests
+  if (isStateChanging) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) {
+      mergedHeaders['X-XSRF-TOKEN'] = csrfToken;
+    }
+  }
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 35000);
     try {
       const res = await fetch(`${API_BASE}${endpoint}`, {
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        ...restOptions,
+        method,
+        headers: mergedHeaders,
         signal: controller.signal,
-        ...options,
       });
       clearTimeout(timeout);
-      const data = await res.json();
-      if (!res.ok && data.error) throw new Error(data.error);
+      backendUnavailable = false;
+
+      // Read body once to avoid "Body has already been read" errors.
+      const rawText = await res.text();
+
+      // CSRF failure: refresh token and retry once
+      if (res.status === 403 && isStateChanging && attempt < retries && rawText.includes('CSRF')) {
+        try {
+          await fetch(`${API_BASE}/api/csrf-token`, { credentials: 'include' });
+          const refreshedToken = getCsrfToken();
+          if (refreshedToken) {
+            mergedHeaders['X-XSRF-TOKEN'] = refreshedToken;
+          }
+          continue;
+        } catch {
+          // Fall through to parse error response
+        }
+      }
+
+      let data = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          if (!res.ok) {
+            throw new Error(`Server error (${res.status}). Please try again.`);
+          }
+          throw new Error('Invalid JSON response from server.');
+        }
+      }
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
       return data;
     } catch (err) {
+      clearTimeout(timeout);
       if (err.name === 'AbortError') {
+        backendUnavailable = true;
         throw new Error('Request timed out. Check your internet connection.');
       }
       if (attempt === retries) {
         if (err.message === 'Failed to fetch') {
+          backendUnavailable = true;
           throw new Error('Cannot connect to Agri-Connect server. The backend may be starting up — please try again in 30 seconds.');
         }
+        backendUnavailable = true;
         throw err;
       }
+      backendUnavailable = true;
       await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
     }
   }
@@ -251,19 +333,19 @@ async function localDiseaseAnalysis(file, language = 'en') {
         
         const treatmentData = {
           'Early Blight': {
-            en: { name: 'Early Blight', med: 'Mancozeb or Chlorothalonil', plan: 'Apply fungicide immediately. Ensure good airflow between plants.' },
-            te: { name: 'ముందస్తు ఆకుమచ్చ తెగులు', med: 'మాంకోజెబ్ లేదా క్లోరోథలోనిల్', plan: 'వెంటనే శిలీంద్ర సంహారిణి పిచికారీ చేయండి.' },
-            hi: { name: 'अगेती झुलसा', med: 'मैंकोजेब या क्लोरोथालोनिल', plan: 'तुरंत कवकनाशी का छिड़काव करें।' },
+            en: { name: 'Early Blight', med: 'Consult local KVK/extension officer', plan: 'Ensure good airflow between plants, remove severely infected leaves, and consult your local agriculture officer before applying any product.' },
+            te: { name: 'ముందస్తు ఆకుమచ్చ తెగులు', med: 'స్థానిక KVK/వ్యవసాయ అధికారిని సంప్రదించండి', plan: 'మొక్కల మధ్య గాలి ప్రసరణ ఉండేలా చూడండి, తీవ్రంగా ప్రభావితమైన ఆకులను తొలగించి, ఏదైనా మందు వాడే ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి.' },
+            hi: { name: 'अगेती झुलसा', med: 'स्थानीय KVK/कृषि अधिकारी से परामर्श लें', plan: 'पौधों के बीच हवा का अच्छा प्रवाह रखें, गंभीर रूप से संक्रमित पत्तियाँ हटाएँ और किसी भी दवा के उपयोग से पहले स्थानीय कृषि अधिकारी से सलाह लें।' },
           },
           'Late Blight': {
-            en: { name: 'Late Blight', med: 'Copper Fungicide or Cymoxanil', plan: 'URGENT! Apply medicine immediately. Remove and burn infected plants.' },
-            te: { name: 'ముదిరిన ఆకుమాడు తెగులు', med: 'రాగి ఆధారిత శిలీంద్ర సంహారిణి', plan: 'అత్యవసరం! వెంటనే మందు చల్లండి.' },
-            hi: { name: 'पछेती झुलसा', med: 'कॉपर कवकनाशी या सिमोक्सानिल', plan: 'अति आवश्यक! तुरंत दवा लगाएं।' },
+            en: { name: 'Late Blight', med: 'URGENT — Consult local KVK/extension officer', plan: 'Isolate and safely remove severely infected plants immediately. Contact your local agriculture officer for approved treatment guidance.' },
+            te: { name: 'ముదిరిన ఆకుమాడు తెగులు', med: 'అత్యవసరం — స్థానిక KVK/వ్యవసాయ అధికారిని సంప్రదించండి', plan: 'తీవ్రంగా ప్రభావితమైన మొక్కలను వెంటనే వేరుచేసి సురక్షితంగా తొలగించండి. ఆమోదించబడిన చికిత్స కోసం స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి.' },
+            hi: { name: 'पछेती झुलसा', med: 'अति आवश्यक — स्थानीय KVK/कृषि अधिकारी से परामर्श लें', plan: 'गंभीर रूप से संक्रमित पौधों को तुरंत अलग करें और सुरक्षित रूप से हटाएँ। स्वीकृत उपचार मार्गदर्शन के लिए स्थानीय कृषि अधिकारी से संपर्क करें।' },
           },
           'Healthy': {
             en: { name: 'Healthy', med: 'None needed', plan: 'Plant appears healthy. Continue standard care and monitoring.' },
-            te: { name: 'ఆరోగ్యకరమైనది', med: 'అవసరం లేదు', plan: 'మొక్క ఆరోగ్యంగా ఉంది.' },
-            hi: { name: 'स्वस्थ', med: 'कोई नहीं', plan: 'पौधा स्वस्थ है। सामान्य देखभाल जारी रखें।' },
+            te: { name: 'ఆరోగ్యకరమైనది', med: 'అవసరం లేదు', plan: 'మొక్క ఆరోగ్యంగా ఉంది. సాధారణ సంరక్షణ మరియు పర్యవేక్షణ కొనసాగించండి.' },
+            hi: { name: 'स्वस्थ', med: 'कोई नहीं', plan: 'पौधा स्वस्थ है। सामान्य देखभाल और निगरानी जारी रखें।' },
           },
         };
         
