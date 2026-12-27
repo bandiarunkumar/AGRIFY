@@ -17,6 +17,7 @@ reliably without PostgreSQL and never interferes with other test modules.
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("FLASK_ENV", "testing")
 os.environ.setdefault("SECRET_KEY", "test-only-secret-key-not-for-production")
@@ -28,12 +29,13 @@ if BACKEND_DIR not in sys.path:
 
 from flask import Flask
 from models.database import db
-from auth_routes import auth_bp, COOKIE_NAME
+from auth_routes import auth_bp, COOKIE_NAME, _reset_login_rate_limits
 from csrf_utils import _CSRF_COOKIE_NAME
 
 
 class TestAuthFlow(unittest.TestCase):
     def setUp(self):
+        _reset_login_rate_limits()
         self.app = Flask(__name__)
         self.app.config["TESTING"] = True
         self.app.config["SECRET_KEY"] = "test-only-secret-key-not-for-production"
@@ -46,6 +48,7 @@ class TestAuthFlow(unittest.TestCase):
         self.client = self.app.test_client()
 
     def tearDown(self):
+        _reset_login_rate_limits()
         with self.app.app_context():
             db.session.remove()
             db.drop_all()
@@ -142,6 +145,54 @@ class TestAuthFlow(unittest.TestCase):
     def test_me_requires_auth(self):
         res = self.client.get("/api/auth/me")
         self.assertEqual(res.status_code, 401)
+
+    def test_failed_login_per_account_email_cooldown_and_recovery(self):
+        # Register two distinct accounts
+        self.client.post(
+            "/api/auth/register",
+            json={"full_name": "Farmer One", "email": "one@example.com", "password": "password123"},
+        )
+        self.client.post(
+            "/api/auth/register",
+            json={"full_name": "Farmer Two", "email": "two@example.com", "password": "password123"},
+        )
+
+        clock = {"t": 1000.0}
+        with patch.dict(os.environ, {"LOGIN_MAX_FAILED_ATTEMPTS": "3", "LOGIN_COOLDOWN_SECONDS": "60"}), \
+             patch("auth_routes.time.monotonic", side_effect=lambda: clock["t"]):
+            # 2 failed attempts with varying case/whitespace return 401
+            for variant in ("ONE@example.com", " one@EXAMPLE.com "):
+                res = self.client.post("/api/auth/login", json={"email": variant, "password": "wrong"})
+                self.assertEqual(res.status_code, 401)
+
+            # 3rd failed attempt triggers short cooldown (429 + Retry-After)
+            res3 = self.client.post("/api/auth/login", json={"email": "one@example.com", "password": "wrong"})
+            self.assertEqual(res3.status_code, 429)
+            self.assertIn("Retry-After", res3.headers)
+
+            # Even correct password for one@example.com is blocked during cooldown
+            blocked = self.client.post("/api/auth/login", json={"email": "one@example.com", "password": "password123"})
+            self.assertEqual(blocked.status_code, 429)
+
+            # Other account (two@example.com) is unaffected
+            other_ok = self.client.post("/api/auth/login", json={"email": "two@example.com", "password": "password123"})
+            self.assertEqual(other_ok.status_code, 200)
+
+            # After cooldown expires, one@example.com can log in again (not permanently locked)
+            clock["t"] += 61.0
+            recovered = self.client.post("/api/auth/login", json={"email": "one@example.com", "password": "password123"})
+            self.assertEqual(recovered.status_code, 200)
+
+    def test_failed_login_per_account_phone_normalization(self):
+        self.client.post(
+            "/api/auth/register",
+            json={"full_name": "Phone Farmer", "phone": "+919876543210", "password": "password123"},
+        )
+        with patch.dict(os.environ, {"LOGIN_MAX_FAILED_ATTEMPTS": "2", "LOGIN_COOLDOWN_SECONDS": "60"}):
+            res1 = self.client.post("/api/auth/login", json={"phone": "+91 98765 43210", "password": "wrong"})
+            self.assertEqual(res1.status_code, 401)
+            res2 = self.client.post("/api/auth/login", json={"phone": "+91-98765-43210", "password": "wrong"})
+            self.assertEqual(res2.status_code, 429)
 
 
 if __name__ == "__main__":

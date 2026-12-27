@@ -2,8 +2,11 @@
 AGRIFY Authentication Routes - Cookie + JWT with hardening
 """
 import os
+import re
 import jwt
 import secrets
+import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -26,6 +29,71 @@ JWT_EXPIRY_HOURS = 24
 JWT_ISSUER = os.getenv('JWT_ISSUER', 'agrify')
 JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'agrify-users')
 COOKIE_NAME = 'agrify_token'
+
+LOGIN_MAX_FAILED_ATTEMPTS = max(1, int(os.getenv('LOGIN_MAX_FAILED_ATTEMPTS', '5')))
+LOGIN_COOLDOWN_SECONDS = max(1, int(os.getenv('LOGIN_COOLDOWN_SECONDS', '300')))
+
+_login_lock = threading.Lock()
+_failed_login_attempts = {}  # account_key -> list[float]
+_account_cooldowns = {}      # account_key -> float (monotonic timestamp)
+
+
+def _normalize_account_key(email, phone):
+    """Build a normalized per-account key for failed-login rate limiting."""
+    if email:
+        return f"email:{email.strip().lower()}"
+    if phone:
+        compact_phone = re.sub(r'[\s\-()]', '', phone.strip())
+        if compact_phone:
+            return f"phone:{compact_phone}"
+    return None
+
+
+def _get_cooldown_remaining(account_key, now=None):
+    if not account_key:
+        return 0
+    now = time.monotonic() if now is None else now
+    with _login_lock:
+        until = _account_cooldowns.get(account_key)
+        if until is None:
+            return 0
+        if now >= until:
+            _account_cooldowns.pop(account_key, None)
+            _failed_login_attempts.pop(account_key, None)
+            return 0
+        return max(1, int(until - now + 0.999))
+
+
+def _record_failed_login(account_key, now=None):
+    if not account_key:
+        return 0
+    now = time.monotonic() if now is None else now
+    window = max(1, int(os.getenv('LOGIN_COOLDOWN_SECONDS', str(LOGIN_COOLDOWN_SECONDS))))
+    max_attempts = max(1, int(os.getenv('LOGIN_MAX_FAILED_ATTEMPTS', str(LOGIN_MAX_FAILED_ATTEMPTS))))
+    with _login_lock:
+        cutoff = now - window
+        attempts = [ts for ts in _failed_login_attempts.get(account_key, []) if ts >= cutoff]
+        attempts.append(now)
+        _failed_login_attempts[account_key] = attempts
+        if len(attempts) >= max_attempts:
+            _account_cooldowns[account_key] = now + window
+            return window
+        return 0
+
+
+def _clear_failed_logins(account_key):
+    if not account_key:
+        return
+    with _login_lock:
+        _failed_login_attempts.pop(account_key, None)
+        _account_cooldowns.pop(account_key, None)
+
+
+def _reset_login_rate_limits():
+    """Clear per-account failed-login state (intended for tests)."""
+    with _login_lock:
+        _failed_login_attempts.clear()
+        _account_cooldowns.clear()
 
 
 def get_token_from_request():
@@ -128,23 +196,49 @@ def register():
 @auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json(silent=True) or {}
-    email = str(data.get('email', '')).strip().lower() or None
-    phone = str(data.get('phone', '')).strip() or None
-    password = str(data.get('password', ''))
-    
+    email = str(data.get('email') or '').strip().lower() or None
+    phone = str(data.get('phone') or '').strip() or None
+    password = str(data.get('password') or '')
+    account_key = _normalize_account_key(email, phone)
+
+    remaining = _get_cooldown_remaining(account_key)
+    if remaining > 0:
+        resp = make_response(jsonify({
+            'error': f'Too many failed login attempts for this account. Try again in {remaining}s.',
+            'retry_after': remaining,
+        }))
+        resp.headers['Retry-After'] = str(remaining)
+        return resp, 429
+
     if not password:
+        cooldown = _record_failed_login(account_key)
+        if cooldown > 0:
+            resp = make_response(jsonify({
+                'error': f'Too many failed login attempts for this account. Try again in {cooldown}s.',
+                'retry_after': cooldown,
+            }))
+            resp.headers['Retry-After'] = str(cooldown)
+            return resp, 429
         return jsonify({'error': 'Invalid credentials'}), 401
-    
+
     user = None
     if email:
         user = User.query.filter_by(email=email).first()
     elif phone:
         user = User.query.filter_by(phone=phone).first()
-    
-    if not user or not user.check_password(password):
+
+    if not user or not user.check_password(password) or not user.is_active:
+        cooldown = _record_failed_login(account_key)
+        if cooldown > 0:
+            resp = make_response(jsonify({
+                'error': f'Too many failed login attempts for this account. Try again in {cooldown}s.',
+                'retry_after': cooldown,
+            }))
+            resp.headers['Retry-After'] = str(cooldown)
+            return resp, 429
         return jsonify({'error': 'Invalid credentials'}), 401
-    if not user.is_active:
-        return jsonify({'error': 'Invalid credentials'}), 401
+
+    _clear_failed_logins(account_key)
     
     jti = str(uuid.uuid4())
     token = jwt.encode({

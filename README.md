@@ -123,7 +123,8 @@ python app.py
 - `SECRET_KEY` and `JWT_SECRET_KEY` are **required** outside local development (no hardcoded public fallback).
 - CORS only allows origins listed in `CORS_ORIGINS`, `ALLOWED_ORIGINS`, or `FRONTEND_URL` (wildcards are rejected).
 - State-changing endpoints use double-submit CSRF protection (`XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header).
-- Login and registration are rate-limited via `flask-limiter` (`RATELIMIT_LOGIN`, `RATELIMIT_REGISTER`; configure `LIMITER_STORAGE_URI=redis://...` for multi-worker deployments).
+- Login and registration are rate-limited via `flask-limiter` (`RATELIMIT_LOGIN`, `RATELIMIT_REGISTER`; configure `LIMITER_STORAGE_URI=redis://...` for multi-worker deployments). Failed logins also enforce a short per-account cooldown by normalized email or phone (`LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_COOLDOWN_SECONDS`).
+- `TRUSTED_PROXY_COUNT=1` is set for single-proxy deployments (such as Render) so direct callers cannot spoof `X-Forwarded-For` to bypass IP rate limits.
 - Do not commit `.env`, `.env.local`, databases (`*.db`), uploaded images, or training datasets.
 
 ## Running Tests
