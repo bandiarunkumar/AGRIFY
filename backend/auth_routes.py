@@ -3,6 +3,7 @@ AGRIFY Authentication Routes - Cookie + JWT with hardening
 """
 import os
 import jwt
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -13,16 +14,18 @@ from csrf_utils import csrf_protect
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
-JWT_SECRET = os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET') or 'agrify-dev-secret-change-in-production'
+_env_name = (os.getenv('FLASK_ENV') or os.getenv('ENV') or 'production').strip().lower()
+_is_local_dev = _env_name in ('development', 'dev', 'test', 'testing')
+
+JWT_SECRET = (os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET') or '').strip()
+if not JWT_SECRET:
+    if not _is_local_dev:
+        raise RuntimeError('JWT_SECRET_KEY must be set securely outside local development.')
+    JWT_SECRET = secrets.token_hex(32)
 JWT_EXPIRY_HOURS = 24
 JWT_ISSUER = os.getenv('JWT_ISSUER', 'agrify')
 JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'agrify-users')
 COOKIE_NAME = 'agrify_token'
-
-# Production check
-if os.getenv('FLASK_ENV') == 'production' or os.getenv('ENV') == 'production':
-    if not os.getenv('JWT_SECRET_KEY') or JWT_SECRET == 'agrify-dev-secret-change-in-production':
-        raise RuntimeError('JWT_SECRET_KEY must be set securely in production')
 
 
 def get_token_from_request():

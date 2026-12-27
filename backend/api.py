@@ -6,6 +6,7 @@ Coordinate-first, source-aware, no fake data in main flow.
 import os
 import json
 import hashlib
+import secrets
 import time
 from datetime import datetime, timezone
 
@@ -17,17 +18,59 @@ import config_loader  # Centralized env loading
 from csrf_utils import generate_csrf_token, csrf_protect, set_csrf_cookie, _CSRF_COOKIE_NAME
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET') or 'agrify-dev-secret-change-in-production'
+_env_name = (os.getenv('FLASK_ENV') or os.getenv('ENV') or 'production').strip().lower()
+_is_local_dev = _env_name in ('development', 'dev', 'test', 'testing')
 
-# Trusted proxy configuration (Cloudflare Quick Tunnel, etc.)
+_configured_secret = (os.getenv('SECRET_KEY') or os.getenv('JWT_SECRET_KEY') or os.getenv('JWT_SECRET') or '').strip()
+if not _configured_secret:
+    if not _is_local_dev:
+        raise RuntimeError('SECRET_KEY or JWT_SECRET_KEY must be set outside local development.')
+    _configured_secret = secrets.token_hex(32)
+    app.logger.warning('SECRET_KEY not set; using ephemeral random key for local development only.')
+app.config['SECRET_KEY'] = _configured_secret
+
+# Trusted proxy configuration (Cloudflare Quick Tunnel, Render, Vercel rewrites, etc.)
 # Only trust X-Forwarded-* headers from the immediate proxy hop.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_prefix=1)
 
-# CORS allowlist: comma-separated origins from CORS_ORIGINS env var.
-# Defaults to localhost dev ports; wildcard is never used in staging.
-_cors_origins = os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5001')
-_cors_origin_list = [o.strip() for o in _cors_origins.split(',') if o.strip()]
+# CORS allowlist: union of CORS_ORIGINS, ALLOWED_ORIGINS, and FRONTEND_URL.
+# Wildcards ('*') are stripped and never permitted with credentials.
+def _load_cors_origins():
+    raw_sources = [
+        os.getenv('CORS_ORIGINS', ''),
+        os.getenv('ALLOWED_ORIGINS', ''),
+        os.getenv('FRONTEND_URL', ''),
+    ]
+    origins = []
+    for raw in raw_sources:
+        for item in raw.split(','):
+            cleaned = item.strip().rstrip('/')
+            if cleaned and cleaned != '*' and cleaned not in origins:
+                origins.append(cleaned)
+    if not origins:
+        if _is_local_dev:
+            return ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5001']
+        app.logger.warning(
+            'CORS: No CORS_ORIGINS, ALLOWED_ORIGINS, or FRONTEND_URL configured in non-dev mode; '
+            'cross-origin requests will be blocked.'
+        )
+    return origins
+
+_cors_origin_list = _load_cors_origins()
 CORS(app, origins=_cors_origin_list, supports_credentials=True)
+
+# Rate limiting (initialized before auth blueprint registration so auth routes can be limited)
+try:
+    from flask_limiter import Limiter
+    from flask_limiter.util import get_remote_address
+    limiter = Limiter(
+        get_remote_address,
+        app=app,
+        storage_uri=os.getenv('LIMITER_STORAGE_URI', 'memory://'),
+        default_limits=['200 per day', '50 per hour'],
+    )
+except Exception:
+    limiter = None
 
 # Secure cookie behavior: honor COOKIE_SECURE env var (true for HTTPS tunnel staging).
 _app_cookie_secure = os.getenv('COOKIE_SECURE', 'false').lower() == 'true'
@@ -91,6 +134,13 @@ if USE_DB:
 
     from auth_routes import auth_bp
     app.register_blueprint(auth_bp)
+    if limiter is not None:
+        _login_limit = os.getenv('RATELIMIT_LOGIN', '10 per minute')
+        _register_limit = os.getenv('RATELIMIT_REGISTER', '5 per minute')
+        if 'auth.login' in app.view_functions:
+            app.view_functions['auth.login'] = limiter.limit(_login_limit)(app.view_functions['auth.login'])
+        if 'auth.register' in app.view_functions:
+            app.view_functions['auth.register'] = limiter.limit(_register_limit)(app.view_functions['auth.register'])
 else:
     @app.route('/api/auth/<path:_subpath>', methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
     def _auth_db_unavailable(_subpath):
@@ -1576,20 +1626,6 @@ def _sanitize_disease_response(text: str) -> str:
     return result
 
 
-# Rate limiting (initialized before app.run / Gunicorn binds)
-try:
-    from flask_limiter import Limiter
-    from flask_limiter.util import get_remote_address
-    limiter = Limiter(
-        get_remote_address,
-        app=app,
-        storage_uri=os.getenv("LIMITER_STORAGE_URI", "memory://"),
-        default_limits=["200 per day", "50 per hour"],
-    )
-except Exception:
-    limiter = None
-
-
 if __name__ == "__main__":
     print("\n" + "=" * 70)
     print("  AGRI-CONNECT — PRODUCTION API v3.0")
@@ -1603,4 +1639,5 @@ if __name__ == "__main__":
     print("  GET  http://127.0.0.1:5000/api/soil/coords?lat=17.38&lon=78.46")
     print("  POST http://127.0.0.1:5000/api/farm/analyze")
     print("=" * 70 + "\n")
-    app.run(debug=True, port=5000)
+    _debug_flag = _is_local_dev and os.getenv('FLASK_DEBUG', 'false').strip().lower() in ('true', '1', 'yes')
+    app.run(debug=_debug_flag, port=int(os.getenv('PORT', '5000')))

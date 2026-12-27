@@ -29,7 +29,12 @@ def hash_owner_token(token: str, salt: Optional[str] = None) -> str:
     """
     if not token or not isinstance(token, str):
         return ""
-    app_secret = salt or os.getenv("SECRET_KEY", "agrify-default-secret-salt-key")
+    env_name = (os.getenv("FLASK_ENV") or os.getenv("ENV") or "production").strip().lower()
+    app_secret = salt or os.getenv("SECRET_KEY", "").strip()
+    if not app_secret:
+        if env_name not in ("development", "dev", "test", "testing"):
+            raise RuntimeError("SECRET_KEY must be set outside local development.")
+        app_secret = secrets.token_hex(32)
     return hmac.new(app_secret.encode("utf-8"), token.strip().encode("utf-8"), hashlib.sha256).hexdigest()
 
 
