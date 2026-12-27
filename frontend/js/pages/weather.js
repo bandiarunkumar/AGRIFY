@@ -159,13 +159,17 @@ async function fetchByCity() {
     showError(err.message);
     showToast(err.message, 'error');
   } finally {
-    btn.textContent = '🔍 Search';
-    btn.disabled = false;
+    if (btn) {
+      btn.textContent = '🔍 Search';
+      btn.disabled = false;
+    }
   }
 }
 
 function showLoading() {
-  document.getElementById('weather-results').innerHTML = `
+  const el = document.getElementById('weather-results');
+  if (!el) return;
+  el.innerHTML = `
     <div class="card wx-loading-card">
       <div class="loading-spinner-wrap">
         <div class="spinner"></div>
@@ -185,7 +189,9 @@ function showLoading() {
 }
 
 function showError(msg) {
-  document.getElementById('weather-results').innerHTML = `
+  const el = document.getElementById('weather-results');
+  if (!el) return;
+  el.innerHTML = `
     <div class="card wx-error-card">
       <div class="error-badge-icon">⚠️</div>
       <h3 class="error-title">Weather Retrieval Failed</h3>
