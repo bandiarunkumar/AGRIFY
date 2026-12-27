@@ -1000,7 +1000,8 @@ def crop_prediction():
         )
 
         if "error" in result:
-            return jsonify(result), 500
+            status_code = 503 if "not trained" in result["error"].lower() else 500
+            return jsonify(result), status_code
         return jsonify(result)
 
     except ValueError as e:
@@ -1052,7 +1053,8 @@ def fertilizer_prediction():
         )
 
         if "error" in result:
-            return jsonify(result), 500
+            status_code = 503 if "not trained" in result["error"].lower() else 500
+            return jsonify(result), status_code
         return jsonify(result)
 
     except ValueError as e:

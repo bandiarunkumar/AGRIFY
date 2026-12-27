@@ -12,6 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Generate ML pickle models from backend/data with pinned scikit-learn/numpy
+RUN python backend/retrain_models.py
+
 # Make the single-process entrypoint executable (wait → init → gunicorn).
 RUN chmod +x /app/docker-entrypoint.sh
 

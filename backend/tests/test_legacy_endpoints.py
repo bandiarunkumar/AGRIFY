@@ -76,6 +76,39 @@ class TestLegacyEndpoints(unittest.TestCase):
         res = self.client.post("/api/predict/fertilizer", json={"N": 40}, headers=self.headers)
         self.assertEqual(res.status_code, 400)
 
+    def test_missing_crop_model_returns_503(self):
+        from unittest.mock import patch
+        import predictions
+        with patch.object(predictions, "crop_model", None):
+            res = self.client.post(
+                "/api/predict/crop",
+                json={"N": 90, "P": 42, "K": 43, "temperature": 25, "humidity": 80, "ph": 6.5, "rainfall": 200},
+                headers=self.headers,
+            )
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("not trained", res.get_json().get("error", "").lower())
+
+    def test_missing_fertilizer_model_returns_503(self):
+        from unittest.mock import patch
+        import predictions
+        with patch.object(predictions, "fertilizer_model", None):
+            res = self.client.post(
+                "/api/predict/fertilizer",
+                json={
+                    "soil_type": "Loamy", "soil_ph": 6.5, "soil_moisture": 40,
+                    "organic_carbon": 0.6, "electrical_conductivity": 0.4,
+                    "N": 40, "P": 25, "K": 30, "temperature": 26,
+                    "humidity": 65, "rainfall": 120, "crop_type": "rice",
+                    "growth_stage": "Vegetative", "season": "Kharif",
+                    "irrigation": "Drip", "previous_crop": "cotton",
+                    "region": "South", "fertilizer_usage": "Moderate",
+                    "yield_last": 3000,
+                },
+                headers=self.headers,
+            )
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("not trained", res.get_json().get("error", "").lower())
+
     def test_fertilizer_prediction_missing_csrf_rejected(self):
         res = self.client.post("/api/predict/fertilizer", json={"N": 37})
         self.assertEqual(res.status_code, 403)

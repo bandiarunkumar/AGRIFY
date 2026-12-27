@@ -58,6 +58,9 @@ cp .env.example .env
 #   CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 #   Optional: OPENWEATHERMAP_API_KEY, GEMINI_API_KEY, GEMINI_MODEL, NEWSAPI_KEY, DATA_GOV_API_KEY
 
+# Generate ML models from backend/data/*.csv (required on a fresh clone)
+python retrain_models.py
+
 # Initialize database schema (safe no-op if tables already exist)
 python init_db.py
 

@@ -39,6 +39,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Generate ML models from backend/data
+        working-directory: backend
+        run: python retrain_models.py
+
       - name: Compile-check backend Python files
         working-directory: backend
         run: python -m py_compile api.py auth.py auth_routes.py config.py csrf_utils.py database_config.py gemini_client.py init_db.py wait_for_db.py predictions.py agent/*.py etl/*.py alerts/*.py models/*.py
