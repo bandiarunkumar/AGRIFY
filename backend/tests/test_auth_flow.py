@@ -54,19 +54,40 @@ class TestAuthFlow(unittest.TestCase):
             db.drop_all()
 
     def test_register_login_me_logout_with_csrf(self):
-        # 1. Register new user
+        # 1. Register new user (with explicit phone=None like the frontend sends)
         reg = self.client.post(
             "/api/auth/register",
             json={
                 "full_name": "Test Farmer",
                 "email": "farmer@example.com",
+                "phone": None,
                 "password": "password123",
             },
         )
         self.assertEqual(reg.status_code, 201)
         reg_json = reg.get_json()
         self.assertEqual(reg_json["user"]["email"], "farmer@example.com")
+        self.assertIsNone(reg_json["user"]["phone"])
         self.assertNotIn("password_hash", reg_json["user"])
+
+        # Registering a second user with phone=None must also succeed (not collide on "None")
+        reg2 = self.client.post(
+            "/api/auth/register",
+            json={
+                "full_name": "Second Farmer",
+                "email": "farmer2@example.com",
+                "phone": None,
+                "password": "password123",
+            },
+        )
+        self.assertEqual(reg2.status_code, 201)
+        self.assertIsNone(reg2.get_json()["user"]["phone"])
+
+        # Re-registering farmer@example.com sets cookie back to farmer@example.com for step 3+
+        self.client.post(
+            "/api/auth/login",
+            json={"email": "farmer@example.com", "phone": None, "password": "password123"},
+        )
         set_cookie_headers = reg.headers.getlist("Set-Cookie")
         self.assertTrue(
             any(COOKIE_NAME in c and "HttpOnly" in c for c in set_cookie_headers),

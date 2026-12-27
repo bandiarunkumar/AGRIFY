@@ -155,10 +155,10 @@ def _clear_auth_cookie(response):
 @auth_bp.route('/register', methods=['POST'])
 def register():
     data = request.get_json(silent=True) or {}
-    full_name = str(data.get('full_name', '')).strip()
-    email = str(data.get('email', '')).strip().lower() or None
-    phone = str(data.get('phone', '')).strip() or None
-    password = str(data.get('password', ''))
+    full_name = str(data.get('full_name') or '').strip()
+    email = str(data.get('email') or '').strip().lower() or None
+    phone = str(data.get('phone') or '').strip() or None
+    password = str(data.get('password') or '')
     
     if not full_name:
         return jsonify({'error': 'Full name required'}), 400
