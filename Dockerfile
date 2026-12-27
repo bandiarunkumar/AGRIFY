@@ -2,21 +2,23 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies for PostgreSQL and building packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
-    && rm-rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/*
 
-# Install python dependencies
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir gunicorn psycopg2-binary
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application source code
 COPY . .
+
+# Make the single-process entrypoint executable (wait → init → gunicorn).
+RUN chmod +x /app/docker-entrypoint.sh
+
+ENV PYTHONPATH=/app/backend
 
 EXPOSE 5000
 
-# Run via Gunicorn with extended timeout for LLM inference & Telemetry
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "api:app"]
+# Entrypoint runs DB readiness + schema init once, then starts Gunicorn.
+# This keeps schema DDL out of the Gunicorn worker import path.
+CMD ["/app/docker-entrypoint.sh"]

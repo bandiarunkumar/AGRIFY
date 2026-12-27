@@ -2,7 +2,14 @@
 // AGRIFY i18n — English + Telugu Full Translation
 // ============================================================
 
-let lang = 'en';
+let lang = (() => {
+  try {
+    const saved = localStorage.getItem('lang');
+    return saved && ['en', 'te'].includes(saved) ? saved : 'en';
+  } catch {
+    return 'en';
+  }
+})();
 const listeners = [];
 
 const strings = {
@@ -317,7 +324,11 @@ export function t(key) {
 }
 
 export function setLang(l) {
+  if (!['en', 'te'].includes(l)) return;
   lang = l;
+  try {
+    localStorage.setItem('lang', l);
+  } catch {}
   listeners.forEach(fn => fn(l));
 }
 
@@ -326,7 +337,12 @@ export function getLang() { return lang; }
 export function onLangChange(fn) {
   listeners.push(fn);
   window.addEventListener('langChange', (e) => {
-    lang = e.detail;
+    const next = e.detail;
+    if (!['en', 'te'].includes(next)) return;
+    lang = next;
+    try {
+      localStorage.setItem('lang', next);
+    } catch {}
     fn(lang);
   });
 }

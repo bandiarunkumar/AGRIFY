@@ -9,6 +9,7 @@ from functools import wraps
 from flask import Blueprint, request, jsonify, make_response
 
 from models.database import db, User, TokenBlacklist
+from csrf_utils import csrf_protect
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
@@ -163,6 +164,7 @@ def me(current_user):
 
 
 @auth_bp.route('/logout', methods=['POST'])
+@csrf_protect
 @token_required
 def logout(current_user):
     token = get_token_from_request()
